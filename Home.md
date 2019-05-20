@@ -1,1 +1,7 @@
-Welcome to the uroboros wiki!
+# UroborOS
+UroborOS projectへようこそ。  
+UroborOSは、趣味のお勉強のために開発しているx86向けのオペレーティングシステムです。  
+このWikiはUroborosの実装メモです。  
+ただし、実際の記載内容が正しいとは限りませんし、アイデアメモ程度で実装がない内容も含みます。  
+自分のお勉強のログが主目的ですが、
+  ついでに（いないと思いますが）UroborOSのprojectに参加される方や、コードを読まれる方の参考になれば幸いです。
