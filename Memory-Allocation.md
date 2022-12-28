@@ -109,4 +109,5 @@ Virtual Memoryの管理では、アドレス的に連続したメモリの動的
 |block2 free,  addr:0x0300, size:0x700|
 ```
 
-
+# ページング(32bit)
+WIP
