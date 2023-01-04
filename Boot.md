@@ -1,3 +1,6 @@
+コンピュータが起動して、OS本体のコードが起動されるまでの流れを説明します。  
+[メモリマップ](https://github.com/kamaboko123/uroboros/wiki/Memory-map)を見ながらだとわかりやすいかもしれません。  
+
 # IPL(Initial Program Loader)
 code: `src/boot/ipl.s`  
 IPLはブートセクタに記述され、最初に実行されるコードです。  
