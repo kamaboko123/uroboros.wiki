@@ -88,7 +88,7 @@ P_MEMMAN *get_phy_memman(void){
 また、ページング有効化前に、この構造体が存在するメモリ空間の物理アドレス(`PMALLOC_MAN_ADDR_P`)と、仮想アドレス(`PMALLOC_MAN_ADDR_V`)の関連付けを、カーネル空間のページテーブルに記述しておく必要がある。
 
 
-# Virtual Memory
+## Virtual Memory
 Virtual Memoryの管理では、アドレス的に連続したメモリの動的確保機能を提供する。  
 `vmalloc` はある程度の大きさの連続した仮想メモリ空間(uroborosではエクステントと呼ぶ)を、要求サイズに応じて切り出す。  
 実装そのものは、K&Rライクな簡易malloc。  
