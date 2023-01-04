@@ -65,7 +65,7 @@ SECTIONS {
     . = 0xc000;
 }
 ```
-IPLによりこのOSLの読み込まれるメモリ上の位置が`0xc000`になるため、開始アドレスとして指定します。  
+IPLによりOSLが展開されるアドレスが`0xc000`になるため、開始アドレスとして指定します。  
 [Bootの説明](https://github.com/kamaboko123/uroboros/wiki/Boot#oslos-loader%E3%81%B8%E3%81%AE%E3%82%B8%E3%83%A3%E3%83%B3%E3%83%97)を参照。
 
 ### OS本体のビルド
