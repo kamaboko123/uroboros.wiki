@@ -103,6 +103,7 @@ WIP
 
 ### 実際のコード
 ここまでの説明を踏まえて以下のコードを見てみましょう。  
+各レジスタに必要な値を入れて、フロッピーを読み込むためのBIOS interrupt callを呼び出していることがわかると思います。  
 
 ```
 load_osl:
@@ -144,8 +145,6 @@ osl_read_loop:
     cmp ch, READ_TRACKS
     jb osl_read_loop
 ```
-
-まず、各レジスタに必要な値を入れて、フロッピーを読み込みBIOS interrupt callを呼び出します。  
   
 #### 格納先のアドレスの指定
 INT 13hによる格納先のアドレスは、 `ES:BX(=EX*16 + BX)`で指定します。  
