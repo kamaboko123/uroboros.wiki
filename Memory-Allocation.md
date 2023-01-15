@@ -111,4 +111,4 @@ Virtual Memoryの管理では、アドレス的に連続したメモリの動的
 
 # ページング(32bit)
 説明が長くなってしまったので、個別のページを作成しました。
-[ページング](https://github.com/kamaboko123/uroboros/wiki/%E3%83%9A%E3%83%BC%E3%82%B8%E3%83%B3%E3%82%B0)
+[ページング](https://github.com/kamaboko123/uroboros/wiki/Memory-Allocation(Paging))
