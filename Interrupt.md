@@ -25,12 +25,68 @@
 ## PIC
 ### PICとは
 PC/AT互換機にはIntel 8259というPIC(Programable Interrupt Controller)というチップが搭載されています。  
+(現在はIOAPICというより高性能・高機能なPICが搭載されていますが、UroborOSでは8259を使用します)
 PICは複数の周辺機器の割り込み信号をまとめて管理するためのチップです。  
-
-
-WIP
+周辺機器はCPUに割り込みを要求する際に、割り込み信号を送ります。  
+周辺機器が多くなるとそれだけCPUも割り込み信号用のピンを増やす必要が出てきます。  
+加えて、複数の割り込みが発生する場合には、その優先度も考慮して割り込みを処理する必要があります。  
+これらを解決するのがPICです。PICには複数の周辺機器の割り込み信号が接続され、それら機器からの割り込み信号の有効/無効や優先度を管理します。  
+CPUはPICと接続されており、周辺機器の割り込み要求はPIC経由でCPUに通知されます。  
+  
 ### PICの初期化
+PICの初期化のためにいくつかのデータをPICに送信する必要があります。  
+この初期化のためのデータをICW(Initial Control Word)と呼びます。  
+ICWは、8byteのデータで、形式によってICW1からICW4までが存在します。  
+これらICW1からICW4までのデータをPICに送信することで、PICを初期化することができます。
+
+#### 初期化のコード
+以下の関数は、PICを初期化を行っています。  
+引数では、PICに設定するIMRと、PICで受けた割り込みをどの番号から割り当てていくかを受け取っています。  
+
 WIP
+
+```
+void init_pic(uint16_t imr, uint32_t intr_vec_base){
+    // imr: PICに設定するマスク(master=>下位8bit, slave=>上位8bit)
+    // intr_vec_base: 割り込みベクタ番号のベース
+
+    // ICW1(初期化開始、ICW4あり)
+    io_out8(IO_PORT_PIC1_COMMAND, PIC_ICW1_BASE | PIC_ICW1_ICW4);
+    io_out8(IO_PORT_PIC2_COMMAND, PIC_ICW1_BASE | PIC_ICW1_ICW4);
+
+    io_wait();
+
+    // ICW2(割り込み番号のベースを設定)
+    io_out8(IO_PORT_PIC1_DATA, intr_vec_base);
+    io_out8(IO_PORT_PIC2_DATA, intr_vec_base + 8);
+
+    io_wait();
+
+    // ICW3(MasterのどのIRにSlaveがつながっているか設定)
+    io_out8(IO_PORT_PIC1_DATA, PIC_ICW3_MASTER);
+    io_out8(IO_PORT_PIC2_DATA, PIC_ICW3_SLAVE);
+
+    io_wait();
+
+    // ICW4(8086モードに設定)
+    io_out8(IO_PORT_PIC1_DATA, PIC_ICW4_8086);
+    io_out8(IO_PORT_PIC2_DATA, PIC_ICW4_8086);
+
+    io_wait();
+
+    //IMR設定(Master側は下位8bit)
+    io_out8(IO_PORT_PIC1_DATA, imr & 0x00FF);
+    //IMR設定(Slave側は上位8bit)
+    io_out8(IO_PORT_PIC2_DATA, (imr & 0xFF00) >> 8);
+
+    io_wait();
+}
+
+```
+
+#### 補足: ICWの説明
+WIP
+
 
 ## IDT
 WIP
