@@ -20,10 +20,46 @@ WIP
 WIP  
 
 これらのレジスタを適切に設定するのが最初にやるべきことです。  
+以下のコードでは、上記のIOポートを以下のように定数として定義して設定していきます。  
+```
+#define IO_PORT_COM1 0x3f8
+
+#define IO_PORT_COM_OFFSET_IE 1
+#define IO_PORT_COM_OFFSET_FIFO_CTL 2
+#define IO_PORT_COM_OFFSET_LINE_CTL 3
+#define IO_PORT_COM_OFFSET_MODEM_CTL 4
+#define IO_PORT_COM_OFFSET_LINE_STATUS 5
+
+#define IO_PORT_COM_OFFSET_DLAB_LO 0
+#define IO_PORT_COM_OFFSET_DLAB_HI 1
+```
+
+#### 割り込みの無効化
+まずはシリアルポートからの割り込みを無効にしておきます。  
+PICのIMRで割り込みを無効にしておけば大丈夫だと思いますが、念のためここでも無効にしておきます。
+
+```
+io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_IE, 0x00);
+```
+
 
 #### ボーレートの設定
-まずは、ボーレートを設定します。  
 ボーレートとは、1秒間にやりとりするデータ量(通信速度)です。  
 一般的には9600, 115200などが使用されます。  
+ボーレートの基準は115200であり、この数値を整数で割って、実際のボーレートを設定します。  
+この割る値を設定するために、まずはDLAB(Divisor Latch Access Bit)と呼ばれるビットをラインコントロールレジスタに設定します。  
+ラインコントロールレジスタには1byteの値をセットしますが、その1byteのうち最上位のbitがDLABです。  
 
-WIP
+```
+#define COM_LINE_DLAB 0x80
+io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_LINE_CTL, COM_LINE_DLAB);
+```
+
+DLABがセットされている場合、COMポートのアドレス及び、割り込み有効化レジスタにデータを送信すると、それらが基準のボーレートを割る整数となります。  
+例えば9600にしたい場合は、3で割ることになるので、以下のように値を設定します。  
+
+```
+uint16_t baud_divisor = 0x0003;
+io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_DLAB_LO, baud_divisor & 0xff);
+```
+
