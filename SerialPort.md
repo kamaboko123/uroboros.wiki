@@ -61,5 +61,14 @@ DLABがセットされている場合、COMポートのアドレス及び、割�
 ```
 uint16_t baud_divisor = 0x0003;
 io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_DLAB_LO, baud_divisor & 0xff);
+io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_DLAB_HI, (baud_divisor & 0xff00) >> 8);
 ```
 
+最初に記載した定数を参照すると分かりますが、IO_PORT_COM_OFFSET_DLAB_LOは0、IO_PORT_COM_OFFSET_DLAB_HIは1です。  
+それぞれ、COMポートのアドレスと、割り込み有効化レジスタを指しています。  
+そして、COMポートのアドレスには割りたい数の下位1byteを、割り込み有効化レジスタには上位1byteを設定します。  
+  
+これでボーレートの設定が完了しました。  
+
+#### ビット数とパリティの設定
+WIP
