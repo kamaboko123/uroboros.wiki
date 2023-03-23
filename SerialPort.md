@@ -115,10 +115,12 @@ io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_LINE_CTL, COM_LINE_BIT_8 | COM_LINE_ST
 また、上記の設定によりライン制御レジスタの最上位bitも0になり、DLABが無効になります。  
 
 
+#### FIFOの設定(FIFO制御レジスタ)
+WIP
 
+#### モデムの設定(モデム制御レジスタ)
 
-
-#### 割り込みの有効化
+#### 割り込みの有効化(割り込み有効レジスタ)
 最初に割り込み有効レジスタで無効のと同じ手順で、割り込みを有効化します。  
 割り込みが発生させることのできる状態がいくつかあり、データを受信したときや、送信器が空のときなどがあります。  
 ここでセットする1byteの各bitが、各割り込みの有効/無効を示します。  
@@ -128,4 +130,84 @@ io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_LINE_CTL, COM_LINE_BIT_8 | COM_LINE_ST
 #define COM_IE_DA            1 << 0
 
 io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_IE, COM_IE_DA); 
+```
+
+### データ受信(割り込みハンドラ)
+データ受信時には割り込みが発生します。  
+他の割り込みと同じように以下のようなハンドラを設定しておきます。   
+
+```
+;void int24_handler(void)
+;serial COM1(IRQ4)
+global int24_handler
+int24_handler:
+    push ds
+    push es
+    push fs
+    push gs
+    pusha
+    call int_handler_serial
+    popa
+    pop gs
+    pop fs
+    pop es
+    pop ds
+    iret
+```
+
+`int_handler_serial`が割り込み処理の実態です。  
+受信は対象のシリアルポートのデータレジスタ(シリアルポートのIOアドレス)を読み取るだけです。  
+ここでは、そのあと受信データしたデータをキューに入れます。
+実際にはこの受信データを使っていろいろな処理を行いますが、割り込みハンドラ内ではデータの受信だけに集中します。  
+  
+また、ラインステータスレジスタは、シリアルポート(チップ)の送受信データに関する状態がセットされています。  
+このレジスタを読み取って、受信データが存在していることを確認してから、読み取り処理を行います。
+
+```
+#define COM_LINE_STATUS_READ_READY 1 << 0
+
+bool serial_received(){
+    // ラインステータスレジスタのbit0が立っていれば、データの読み取り準備ができている
+    return io_in8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_LINE_STATUS) & COM_LINE_STATUS_READ_READY;
+}
+
+uint8_t read_serial(){
+    // データ受信の準備ができるまで待つ
+    while(!serial_received());
+    return io_in8(IO_PORT_COM1);
+}
+
+void int_handler_serial(){
+    uint8_t data = read_serial();
+
+    // シリアル用のキューにデータを入れる
+    q8_in(SYSQ->com1_in, data);
+
+    // PICに割り込み完了を通知
+    io_out8(IO_PORT_PIC1_OCW2, PIC_OCW2_CMD_EOI);
+}
+
+```
+
+### データ送信
+データ送信は割り込みも不要なのでもっと簡単です。  
+シリアルポートのデータレジスタに書き込めば送信されます。  
+受信時と同じようにラインステータスレジスタを参照して、送信可能になるまで待つようにしています。  
+また、念のため送信処理中は割り込みを無効にしています。  
+
+```
+#define COM_LINE_STATUS_TRANSMIT_EMPTY 1 << 5
+
+bool serial_ready_transmit() {
+    // ラインステータスレジスタのbit5が立っていれば、データの送信準備ができている
+    return io_in8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_LINE_STATUS) & COM_LINE_STATUS_TRANSMIT_EMPTY;
+}
+
+void serial_putc(char c){
+    bool iflg = load_int_flag(); 
+    io_cli();
+    while(!serial_ready_transmit());
+    io_out8(IO_PORT_COM1, c);
+    store_int_flag(iflg);
+}
 ```
