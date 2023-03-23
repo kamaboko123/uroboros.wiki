@@ -3,7 +3,7 @@
 内容的には以下のページからUARTを使うために最低限の情報を日本語で記述しているだけです。  
 
 [Serial Ports - OSDev Wiki](https://wiki.osdev.org/Serial_Ports)  
-[https://en.wikibooks.org/wiki/Serial_Programming/8250_UART_Programming](https://en.wikibooks.org/wiki/Serial_Programming/8250_UART_Programming)
+[Serial Programming/8250 UART Programming - Wikibooks, open books for an open world](https://en.wikibooks.org/wiki/Serial_Programming/8250_UART_Programming)
 
 ## シリアル通信とは
 シリアル通信とは、データを1本または2本の信号線を通じて送受信する通信方式です。  
