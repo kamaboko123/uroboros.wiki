@@ -12,7 +12,6 @@
 また、モデムの設定やビット数・パリティの設定では、UARTの仕組みについて簡単に知っておき、言葉がわかっているとイメージが付きやすいかと思います。  
 個人的には、UARTの説明は以下のページがわかりやすいと思いました。  
 [UART――多様な非同期通信に対応可能なハードウェア通信プロトコル | アナログ・デバイセズ](https://www.analog.com/jp/analog-dialogue/articles/uart-a-hardware-communication-protocol.html)
-https://www.analog.com/jp/analog-dialogue/articles/uart-a-hardware-communication-protocol.html
 
 
 ## シリアル通信とは
