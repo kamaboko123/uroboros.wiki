@@ -9,6 +9,12 @@
 [Serial Ports - OSDev Wiki](https://wiki.osdev.org/Serial_Ports)  
 [Serial Programming/8250 UART Programming - Wikibooks, open books for an open world](https://en.wikibooks.org/wiki/Serial_Programming/8250_UART_Programming)
 
+また、モデムの設定やビット数・パリティの設定では、UARTの仕組みについて簡単に知っておき、言葉がわかっているとイメージが付きやすいかと思います。  
+個人的には、UARTの説明は以下のページがわかりやすいと思いました。  
+[UART――多様な非同期通信に対応可能なハードウェア通信プロトコル | アナログ・デバイセズ](https://www.analog.com/jp/analog-dialogue/articles/uart-a-hardware-communication-protocol.html)
+https://www.analog.com/jp/analog-dialogue/articles/uart-a-hardware-communication-protocol.html
+
+
 ## シリアル通信とは
 シリアル通信とは、データを1本または2本の信号線を通じて送受信する通信方式です。  
 送信・受信を1本で行う場合は送受信のタイミングを双方で決めておき、衝突しないようにする必要があります。  
@@ -102,11 +108,16 @@ DLABが有効になっているときには、データレジスタに書き込�
 パリティは、送受信するデータにエラー検知用のbitを付与するかという設定です。  
 これらの値も通信するデバイス間で揃えておく必要があります。  
 
-TODO: 各bitの説明を記載
+TODO: 各bitの説明を記載する？
 
 ```
+// bit0とbit1のパターンでビット数が決まる。8bitの場合は11
 #define COM_LINE_BIT_8       3 << 0
+
+// ストップビットの数(0の場合は1bit)
 #define COM_LINE_STOP_BIT_1  0 << 2
+
+// パリティの設定(0はなし)
 #define COM_LINE_PARITY_NONE 0 << 3
 
 io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_LINE_CTL, COM_LINE_BIT_8 | COM_LINE_STOP_BIT_1 | COM_LINE_PARITY_NONE);
@@ -118,7 +129,15 @@ io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_LINE_CTL, COM_LINE_BIT_8 | COM_LINE_ST
 #### FIFOの設定(FIFO制御レジスタ)
 WIP
 
+```
+io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_FIFO_CTL, 0x00);
+```
+
 #### モデムの設定(モデム制御レジスタ)
+
+```
+io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_MODEM_CTL, 0x01);
+```
 
 #### 割り込みの有効化(割り込み有効レジスタ)
 最初に割り込み有効レジスタで無効のと同じ手順で、割り込みを有効化します。  
