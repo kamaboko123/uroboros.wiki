@@ -1,5 +1,9 @@
 ## はじめに
 このページを読む前に、[割り込み](https://github.com/kamaboko123/uroboros/wiki/Interrupt)と[FIFO](https://github.com/kamaboko123/uroboros/wiki/FIFO(Queue))について理解しておくことをおすすめします。  
+内容的には以下のページからUARTを使うために最低限の情報を日本語で記述しているだけです。  
+
+[Serial Ports - OSDev Wiki](https://wiki.osdev.org/Serial_Ports)  
+[https://en.wikibooks.org/wiki/Serial_Programming/8250_UART_Programming](https://en.wikibooks.org/wiki/Serial_Programming/8250_UART_Programming)
 
 ## シリアル通信とは
 シリアル通信とは、データを1本または2本の信号線を通じて送受信する通信方式です。  
@@ -105,4 +109,3 @@ io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_LINE_CTL, COM_LINE_BIT_8 | COM_LINE_ST
 ```
 
 また、上記の設定によりライン制御レジスタの最上位bitも0になり、DLABが無効になります。  
-
