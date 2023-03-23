@@ -129,11 +129,14 @@ io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_LINE_CTL, COM_LINE_BIT_8 | COM_LINE_ST
 #### FIFOの設定(FIFO制御レジスタ)
 WIP
 
+今回はFIFOは無効にします。
+
 ```
 io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_FIFO_CTL, 0x00);
 ```
 
 #### モデムの設定(モデム制御レジスタ)
+WIP
 
 ```
 io_out8(IO_PORT_COM1 + IO_PORT_COM_OFFSET_MODEM_CTL, 0x01);
