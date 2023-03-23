@@ -1,6 +1,9 @@
 ## はじめに
 このページを読む前に、[割り込み](https://github.com/kamaboko123/uroboros/wiki/Interrupt)と[FIFO](https://github.com/kamaboko123/uroboros/wiki/FIFO(Queue))について理解しておくことをおすすめします。  
-内容的には以下のページからUARTを使うために最低限の情報を日本語で記述しているだけです。  
+  
+このページではPC/AT互換機においてシリアルポートを利用するまでの流れを説明します。  
+とりあえず送受信ができるところまでを記載しているため、色々と細かいところは省きます。  
+なお、内容的には以下のページからシリアルポートを使うための最低限の情報を日本語で記述しているだけになります。  
 
 [Serial Ports - OSDev Wiki](https://wiki.osdev.org/Serial_Ports)  
 [Serial Programming/8250 UART Programming - Wikibooks, open books for an open world](https://en.wikibooks.org/wiki/Serial_Programming/8250_UART_Programming)
