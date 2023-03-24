@@ -6,7 +6,7 @@ FIFOとは、最初に入れたデータは最初に取り出されることを�
 また、UroborOSにおけるキューはリングバッファとして実装されます。  
   
 ## UroborOSでのキューの扱い
-キューは非常に単純なデータ構造ですが、同時に非常に便利で強力です。  
+キューは単純なデータ構造ですが、同時に非常に便利で強力です。  
 UroborOSにおいてキューは、あらゆるところで使用されます。  
   
 例えば、シリアルポートの入出力です。
@@ -26,7 +26,77 @@ UroborOSにおいてキューは、あらゆるところで使用されます。
 このようにキューを使うことで、データの送信側と受信側で処理を非同期に行うことができます。  
 これに加えて、あらゆるデータの送受信をキューで行うことにしておけば、各処理のデータフローのインターフェースが統一され、あらゆる入出力処理に互換性を持たせることができるようになります。（送受信する処理を入れ替えることも容易になる）  
 
-## 
+## キューの実装
 
-## 入力(enqueue)
-## 出力(dequeue)
+### 構造体
+```
+typedef struct Queue8{
+    uint32_t size;
+    uint8_t *buf;
+    uint32_t head;
+    uint32_t tail;
+    uint32_t drop;
+    uint8_t default_value;
+} Queue8;
+```
+
+###　初期化
+```
+void q8_init(Queue8 *q, uint8_t *buf, uint32_t buf_size, uint8_t default_value){
+    q->size = buf_size + 1;
+    q->buf = buf;
+    q->head = 0;
+    q->tail = 0;
+    q->drop = 0;
+    q->default_value = default_value;
+}
+
+Queue8 *q8_make(uint32_t size, uint8_t default_value){
+    Queue8 *mem = (Queue8 *)vmalloc(sizeof(Queue8) + sizeof(uint8_t) * size + 1);
+    //先頭をキューの管理用、後ろをバッファにする
+    q8_init(mem, (uint8_t *)(mem) + sizeof(Queue8), size + 1, default_value);
+
+    memset((char *)mem->buf, 0, size);
+
+    return mem;
+}
+
+```
+
+### 入力(enqueue)
+
+```
+bool q8_full(Queue8 *q){
+    return (q->tail + 1) % q->size == q->head;
+}
+
+void q8_in(Queue8 *q, uint8_t data){
+    if(q8_full(q)){
+        //キューがいっぱい
+        q->drop += 1;
+        return;
+    }
+    q->buf[q->tail] = data;
+    q->tail++;
+    q->tail %= q->size;
+}
+
+```
+
+### 出力(dequeue)
+```
+bool q8_empty(Queue8 *q){
+    return q->tail == q->head;
+}
+
+uint8_t q8_de(Queue8 *q){
+    if(q8_empty(q)){
+        return q->default_value;
+    }
+    uint8_t data = q->buf[q->head];
+    q->head++;
+    q->head %= q->size;
+    return data;
+}
+
+```
