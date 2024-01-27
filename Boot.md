@@ -296,8 +296,7 @@ error_a20:
 WIP
 
 
-### プロテクトモードへ
-#### GDTの設定
+### GDTの設定
 プロテクトモードを有効化するためには、GDT(Global Descriptor Table)を設定する必要があります。  
 正確には、プロテクトモードではセグメント方式と呼ばれるメモリ保護を行っており、そのセグメント方式で使われる「セグメント」と呼ばれるデータがGDTに含まれているため、GDTの設定が必要になります。  
 ブート段階では、プロテクトモードを有効化するのに最低限のセグメントを設定したGDTを作成し、設定します。  
@@ -357,10 +356,50 @@ msg_gdt_0:
     DB `!BOOT! GDT initialize...\0`
 ```
 
-#### プロテクトモードの有効化
+### プロテクトモードの有効化
+WIP
+```
+enable_protect_mode:
+    ;CR0設定(プロテクトモード)
+    ;ページングを使用しない(CR0の最上位bitを0, 最下位bitを1にする)
+    mov eax, cr0
+    and eax, 0x7fffffff
+    or eax, 0x00000001
+    mov cr0, eax
+
+    jmp entry_protect_mode
+```
 
 ## グラフィック機能の有効化
 WIP
 
-## OS本体のコードへのジャンプ
+## カーネルの再配置とカーネルの起動
 WIP
+```
+entry_protect_mode:
+    mov ax, 1*8
+    mov ds, ax
+    mov es, ax
+    mov fs, ax
+    mov gs, ax
+    mov ss, ax
+    mov esp, 0x90000
+
+    mov esi, kernel
+    mov edi, 0x00100000
+    mov ecx, KERNEL_SIZE/4
+    call memcpy
+
+    mov esp, 0x00031000
+
+    jmp dword 2*8:0x00100000
+
+memcpy: ;esiのアドレスからediのアドレスにコピー 4byteずつecx回コピー
+    mov eax, [esi]
+    add esi, 4
+    mov [edi], eax
+    add edi, 4
+    sub ecx, 1
+    jnz memcpy ;引き算結果が0でなければmemcpyへ
+    ret
+```
