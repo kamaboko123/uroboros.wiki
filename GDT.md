@@ -55,49 +55,6 @@ C言語に遷移するのはプロテクトモードに入ってからです。
 ## アセンブラ
 詳しくは、[Boot](https://github.com/kamaboko123/uroboros/wiki/Boot)の項目も参照してください。  
 
-メモリの全領域を指定するように、データ用・コード用のセグメントとしてそれぞれ設定します。  
-バイナリをそのまま記述しているだけです。  
-また、ldtr命令で指定するGDTRのデータも作成します。  
-```
-align 16
-GDT0:
-    DW 0x0000, 0x0000, 0x0000, 0x0000
-
-    DW 0xffff, 0x0000, 0x9200, 0x00cf
-    DW 0xffff, 0x0000, 0x9a00, 0x00cf
-    DW 0xffff, 0x0000, 0xf200, 0x00cf
-    DW 0xffff, 0x0000, 0xf800, 0x00cf
-
-    ;GDT1(kernal データセグメント)
-    ;DB 0xFF, 0xFF ; Segment Limit Low
-    ;DW 0x0000 ; Segment Base Low
-    ;DB 0x00 ; Segment Address Mid
-    ;DB 10010010b ; Type(0-3)、S(4)、DPL(5-6)、P(7) カッコ内はビット
-    ;DB 11001111b ; Segment Limit Hi(0-3)、AVL(4)、0(5)、D/B(6)、G(7)
-    ;DB 0x00 ; Base Address Hi
-
-    ;GDT2(kernel コードセグメント)
-    ;DB 0xFF, 0xFF ; Segment Limit Low
-    ;DW 0x0000 ; Segment Base Low
-    ;DB 0x00 ; Segment Address Mid
-    ;DB 10011010b ; Type(0-3)、S(4)、DPL(5-6)、P(7) カッコ内はビット
-    ;DB 11001111b ; Segment Limit Hi(0-3)、AVL(4)、0(5)、D/B(6)、G(7)
-    ;DB 0x00 ; Base Address Hi
-
-    ;GDT3(user データセグメント)
-    ;GDT4(user コードセグメント)
-
-align 16
-GDT:
-    DW 8*5-1 ;GDTのサイズ - 1 [byte]
-    DD GDT0
-```
-GDTの読み込みは簡単です。  
-GDTRのアドレスを指定すればOKです。  
-```
-lgdt [GDT] 
-```
-
 ## C言語
 まずはGDTの構造体を作ります。  
 ```
@@ -217,11 +174,12 @@ void init_gdt(GDT *gdt, GDTR *gdtr){
     lgdt((uint32_t)gdtr);
 }
 ```
+WIP
 
 
 ### lgdt命令
 
-
+WIP
 
 ## めも
 ```
