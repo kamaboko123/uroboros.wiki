@@ -224,15 +224,140 @@ OSL(boot.bin)+OS本体はこのディスクイメージに書き込まれてい�
 なぜこのような仕様になっているかというと、これ以前に発売されたプロセッサ(i286以前)との互換性を保つためです。  
 A20ゲートを有効化することにより、アドレスバスを24bitまで使用できるようになります。(それでも扱える空間は1MB + 64KB)  
 このA20ゲートの有効化はプロテクトモードへの移行に必要になります。
-
+  
 A20ゲートの有効化方法にはいくつか手段がありますが、UroborOSでは最も簡単なBIOS interrupt callを使用しています。  
 （最も互換性のある方法を適用するのであれば、キーボードコントローラーを使用する方法がありますが、ここでは割愛します）
 ```
-WIP
+enable_a20:
+    ;A20ライン有効化
+    mov si, msg_a20_0
+    call bios_putstr
+
+    mov al, 0xff
+    out 0x21, al
+    nop
+    out 0xa1, al
+
+    ;キーボードコントローラ使うの面倒なので、INT 0x15でA20ラインの有効化
+    ;http://www.delorie.com/djgpp/doc/rbinter/ix/15/24.html
+    ;https://wiki.osdev.org/A20_Line
+
+    mov ax, 0x2403 ;まずはA20ラインが使えるか確認
+    int 0x15
+    jb error_a20 ;成功するとCFがクリアされる
+    cmp ah, 0
+    jnz error_a20 ;成功するとAHは0になる
+
+    mov si, msg_a20_1
+    call bios_putstr
+
+    mov ax, 0x2402 ;A20ラインの状態の取得
+    int 0x15
+    jb error_a20 ;取得失敗
+    cmp ah, 0
+    jnz error_a20 ;取得失敗
+
+    mov si, msg_a20_2
+    call bios_putstr
+
+    cmp al,1
+    jz a20_enabled ;すでに有効
+
+    mov si, msg_a20_3
+    call bios_putstr
+
+    mov ax, 0x2401 ;A20 enable
+    int 0x15
+    jb error_a20 ;失敗
+    cmp ah, 0
+    jnz error_a20 ;失敗
+    jmp init_gdt
+
+a20_enabled:
+    mov si, msg_a20_4
+    call bios_putstr
+
+msg_a20_0:
+    DB `!BOOT! A20 Line\r\n\0`
+msg_a20_1:
+    DB ` BIOS support enable A20 by INT 15h.\r\n\0`
+msg_a20_2:
+    DB ` Success to get A20 status : \0`
+msg_a20_3:
+    DB `Disable\r\n Try to enable A20 Line.\r\n\0`
+msg_a20_4:
+    DB `Enable\r\n\0`
+
+error_a20:
+    mov si, msg_error_a20
+    call bios_putstr
+    jmp fin
 ```
+WIP
+
 
 ### プロテクトモードへ
-WIP
+#### GDTの設定
+プロテクトモードを有効化するためには、GDT(Global Descriptor Table)を設定する必要があります。  
+正確には、プロテクトモードではセグメント方式と呼ばれるメモリ保護を行っており、そのセグメント方式で使われる「セグメント」と呼ばれるデータがGDTに含まれているため、GDTの設定が必要になります。  
+ブート段階では、プロテクトモードを有効化するのに最低限のセグメントを設定したGDTを作成し、設定します。  
+GDTの詳しい説明は、[GDT](https://github.com/kamaboko123/uroboros/wiki/GDT)のページを参照してください。  
+  
+まずは、メモリの全領域を指定するように、データ用・コード用のセグメントとしてそれぞれ設定します。  
+GDTをバイナリでそのまま記述しているだけです。  
+```
+align 16
+GDT0:
+    DW 0x0000, 0x0000, 0x0000, 0x0000
+
+    DW 0xffff, 0x0000, 0x9200, 0x00cf
+    DW 0xffff, 0x0000, 0x9a00, 0x00cf
+    DW 0xffff, 0x0000, 0xf200, 0x00cf
+    DW 0xffff, 0x0000, 0xf800, 0x00cf
+
+    ;GDT1(kernal データセグメント)
+    ;DB 0xFF, 0xFF ; Segment Limit Low
+    ;DW 0x0000 ; Segment Base Low
+    ;DB 0x00 ; Segment Address Mid
+    ;DB 10010010b ; Type(0-3)、S(4)、DPL(5-6)、P(7) カッコ内はビット
+    ;DB 11001111b ; Segment Limit Hi(0-3)、AVL(4)、0(5)、D/B(6)、G(7)
+    ;DB 0x00 ; Base Address Hi
+
+    ;GDT2(kernel コードセグメント)
+    ;DB 0xFF, 0xFF ; Segment Limit Low
+    ;DW 0x0000 ; Segment Base Low
+    ;DB 0x00 ; Segment Address Mid
+    ;DB 10011010b ; Type(0-3)、S(4)、DPL(5-6)、P(7) カッコ内はビット
+    ;DB 11001111b ; Segment Limit Hi(0-3)、AVL(4)、0(5)、D/B(6)、G(7)
+    ;DB 0x00 ; Base Address Hi
+    
+     ;GDT3(user データセグメント)
+     ;GDT4(user コードセグメント)
+```
+  
+また、ldtr命令で指定するGDTRのデータも作成します。  
+```
+align 16
+GDT:
+    DW 8*5-1 ;GDTのサイズ - 1 [byte]
+    DD GDT0
+```
+  
+そして、作成したGDTを設定します。  
+GDTRのアドレスを指定するだけなので簡単です。   
+```
+init_gdt:
+    mov si, msg_gdt_0
+    call bios_putstr
+
+    ;GDT設定
+    lgdt [GDT]
+
+msg_gdt_0:
+    DB `!BOOT! GDT initialize...\0`
+```
+
+#### プロテクトモードの有効化
 
 ## グラフィック機能の有効化
 WIP
