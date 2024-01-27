@@ -40,7 +40,7 @@ typedef struct Queue8{
 } Queue8;
 ```
 
-###　初期化
+### 初期化
 ```
 void q8_init(Queue8 *q, uint8_t *buf, uint32_t buf_size, uint8_t default_value){
     q->size = buf_size + 1;
