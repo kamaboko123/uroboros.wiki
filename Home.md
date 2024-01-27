@@ -9,5 +9,5 @@ OSを実装するために必要なx86(主に32bit)のアーキテクチャの�
 Twitter: @kamaboko123宛にご連絡頂けますと訂正するかもしれません。
 
 ## 参考文献
-[OSDev.org](https://wiki.osdev.org/Main_Page)
+[OSDev.org](https://wiki.osdev.org/Main_Page)  
 [０から作るソフトウェア開発](http://softwaretechnique.web.fc2.com/index.html)
