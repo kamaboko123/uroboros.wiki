@@ -53,9 +53,10 @@ C言語に遷移するのはプロテクトモードに入ってからです。
 プロテクトモードに入った後、OSとして必要な正式なGDTをC言語で改めて設定します。  
 
 ## アセンブラ
-詳しくは、[Boot](https://github.com/kamaboko123/uroboros/wiki/Boot)の項目も参照してください。  
+[Boot](https://github.com/kamaboko123/uroboros/wiki/Boot)の項目で説明しています。
 
 ## C言語
+プロテクトモード有効化後、正式なGDTをC言語で改めて設定していきます。  
 まずはGDTの構造体を作ります。  
 ```
 typedef struct GDT{
