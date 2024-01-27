@@ -111,14 +111,14 @@ Gate Descriptorには、割り込みやトラップの発生時に、あるハ�
 |                 16                 |                  16                   |
 +----------------------------------------------------------------------------+ 
 ```
-**offset_hi**, offset_lo: 割り込み時に呼び出すハンドラのアドレス。(上位,下位各16bit=32bit)
-**selector**: 割り込みハンドラを実行するのに適切な[GDT](https://github.com/kamaboko123/uroboros/wiki/GDT)内のコードセグメントを指定します
-**P**: 1をセットするとこのGate Descripterが有効になります
-**DPL**: このGate Descripterを呼び出すことができる特権レベルを指定します(ただしハードウェア割り込みの場合は無視される)
-**gate_type**: このGate Descripterの種別を指定します。主なタイプは以下の通り
-  **0x5**: タスクゲート(selectorで、GDT内のTSSを指定することでそのタスクへスイッチする)  
-  **0xE**: 32bit 割り込みゲート(offsetで指定されたハンドラへジャンプする)  
-  **0xF**: 32bit トラップゲート(offsetで指定されたハンドラへジャンプする、割り込みと違いIFフラグはクリアされる)  
+**offset_hi**, offset_lo: 割り込み時に呼び出すハンドラのアドレス。(上位,下位各16bit=32bit)  
+**selector**: 割り込みハンドラを実行するのに適切な[GDT](https://github.com/kamaboko123/uroboros/wiki/GDT)内のコードセグメントを指定します  
+**P**: 1をセットするとこのGate Descripterが有効になります  
+**DPL**: このGate Descripterを呼び出すことができる特権レベルを指定します(ただしハードウェア割り込みの場合は無視される)  
+**gate_type**: このGate Descripterの種別を指定します。主なタイプは以下の通り  
+  &emsp;**0x5**: タスクゲート(selectorで、GDT内のTSSを指定することでそのタスクへスイッチする)  
+  &emsp;**0xE**: 32bit 割り込みゲート(offsetで指定されたハンドラへジャンプする)  
+  &emsp;**0xF**: 32bit トラップゲート(offsetで指定されたハンドラへジャンプする、割り込みと違いIFフラグはクリアされる)  
 
 ## 割り込みハンドラ
 WIP
