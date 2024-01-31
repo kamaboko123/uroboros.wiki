@@ -158,6 +158,30 @@ int24_handler:
 
 #### 割り込みハンドラのメインの処理(C言語)
 
+```
+void int_handler(IntrFrame iframe){
+    if(iframe.intrnum == PIC_INTR_VEC_BASE + PIC_IRQ0){
+        // timer
+        io_out8(IO_PORT_PIC1_OCW2, PIC_OCW2_CMD_EOI);
+        
+        tick_timer();
+        
+        //タスクスイッチ用のタイマが発火したらスケジューラを呼び出してタスクを切り変える
+        if(!q8_empty(SYSQ->task_timer)){
+            q8_de(SYSQ->task_timer);
+            sched_handler();
+        }
+    }
+    else if(iframe.intrnum == PIC_INTR_VEC_BASE + PIC_IRQ4){
+        // COM1
+        int_handler_serial();
+    }
+    else {
+        int_handler_null();
+    }
+}
+```
+
 #### 割り込み発生時のスタックとiret命令について
 
 ## 特権レベルと割り込み
