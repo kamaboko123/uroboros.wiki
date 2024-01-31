@@ -183,6 +183,10 @@ void int_handler(IntrFrame iframe){
 ```
 
 #### 割り込み発生時のスタックとiret命令について
+割り込みが発生すると、CPUは割り込みハンドラにジャンプしますが、その際にいくつかのデータをスタックに積みます。  
+esp(DPL < CPLの場合のみ), ss(DPL < CPLの場合のみ), eflags, cs, eip  
+
+
 
 ## 特権レベルと割り込み
 ### DPLのチェック
