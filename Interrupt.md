@@ -46,6 +46,20 @@ ICWは、8byteのデータで、形式によってICW1からICW4までが存在�
 WIP
 
 ```
+#define IO_PORT_PIC1_COMMAND 0x20
+#define IO_PORT_PIC1_DATA 0x21
+#define IO_PORT_PIC2_COMMAND 0xA0
+#define IO_PORT_PIC2_DATA 0xA1
+#define IO_PORT_PIC1_OCW2 0x20
+
+//非選択EOI
+#define PIC_OCW2_CMD_EOI 0x20
+
+#define PIC_ICW1_BASE 0x10
+#define PIC_ICW1_ICW4 0x01
+
+#define PIC_ICW4_8086 0x01
+
 void init_pic(uint16_t imr, uint32_t intr_vec_base){
     // imr: PICに設定するマスク(master=>下位8bit, slave=>上位8bit)
     // intr_vec_base: 割り込みベクタ番号のベース
