@@ -23,11 +23,6 @@
 この2つは、細かな違いはありますが、いずれも発生すると、割り込みハンドラに処理が移るという点では同じです。  
 
 ## PIC
-参考  
-[8259データシート](https://pdos.csail.mit.edu/6.828/2004/readings/hardware/8259A.pdf)
-[8259 Programmable Interrupt Controller](https://www.thesatya.com/8259.html#ocw1)
-[０から作るOS開発　割り込みその２　PICとIRQ](http://softwaretechnique.web.fc2.com/OS_Development/kernel_development03.html)
-[パソコンのレガシィI/O活用大全](https://www.cqpub.co.jp/column/books/2001a/34331pc_legacy/default.htm)
 
 ### PICとは
 PC/AT互換機にはIntel 8259というPIC(Programable Interrupt Controller)というチップが搭載されています。  
@@ -159,6 +154,12 @@ IR4: **100000
 8259はISRと呼ばれる内部のレジスタで、現在有効な割り込み要求を管理しています。  
 割り込み処理が完了した場合、次の割り込みを受け付けるためにこのISRをクリアする必要があります。  
 このときに使用されるコマンドがEOI(End Of Interrupt)です。
+
+### 8259 PICの参考文献
+[8259データシート](https://pdos.csail.mit.edu/6.828/2004/readings/hardware/8259A.pdf)  
+[8259 Programmable Interrupt Controller](https://www.thesatya.com/8259.html#ocw1)  
+[０から作るOS開発　割り込みその２　PICとIRQ](http://softwaretechnique.web.fc2.com/OS_Development/kernel_development03.html)  
+[パソコンのレガシィI/O活用大全](https://www.cqpub.co.jp/column/books/2001a/34331pc_legacy/default.htm)  
 
 ## IDT
 IDTには割り込み時のハンドラを管理しているテーブルです。   
