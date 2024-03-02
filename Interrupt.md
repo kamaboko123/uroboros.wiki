@@ -30,7 +30,7 @@ WIP
 ## PIC
 
 ### PICとは
-PC/AT互換機にはIntel 8259というPIC(Programable Interrupt Controller)というチップが搭載されています。  
+PC/AT互換機にはIntel 8259というPIC(Programable Interrupt Controller)チップが搭載されています。  
 (現在はIOAPICというより高性能・高機能なPICが搭載されていますが、UroborOSでは8259を使用します)
 PICは複数の周辺機器の割り込み信号をまとめて管理するためのチップです。  
 周辺機器はCPUに割り込みを要求する際に、割り込み信号を送ります。  
