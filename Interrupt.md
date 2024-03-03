@@ -150,7 +150,7 @@ bit3: セットすると8259がバッファモードで動作します。
 bit4: セットするとSpecial Fully Nested Modeで動作します。8259 PICを複数カスケード接続する場合に使うようです。(よくわかってない)  
 bit5-7: 0固定  
 
-#### OCW1(IMRの設定)
+##### OCW1(IMRの設定)
 IMR(Interrupt Mask Register)は、8259 PICに存在する割り込みの有効/無効を切り替えるためのマスクが格納されるレジスタです。  
 IMRはOCW(Operation Command Word)と呼ばれるコマンドのうち、OCW1という形式で設定します。  
 **IMRは8259 PICの動作中にいつでも変更可能であり、データポートに書き込みます。**  
