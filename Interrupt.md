@@ -448,6 +448,10 @@ lidt:
 
 `init_idt`を呼んで、IDTの初期化後に必要に応じて適切なハンドラを設定していきます。
 ```
+//IDT初期化
+init_idt((IDT *)IDT_ADDR, (IDTR *)IDTR_ADDR);
+
+//適切なハンドラを設定していく
 // int20(タイマ割り込み)
 set_idt((IDT *)IDT_ADDR, 0x20, int20_handler);
 // int24(シリアルポート割り込み)
