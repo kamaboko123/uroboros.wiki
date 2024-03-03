@@ -155,12 +155,12 @@ bit0-7: それぞれIRQ 0-7(slaveの場合はIRQ 8-15)のうち割り込みを�
 
 #### 初期化のサンプルコード
 以上のICWの役割を踏まえて初期化のコードを書いてみます。  
-* 引数
-** imr
-    ** PICのIMRにセットする値を指定します。16bitで上位8bitがslave用, 下位8bitをmaster用にしています。
-    ** 例えばIRQ 0(PIT タイマーIC)の割り込みだけを有効にしたければ、`0xfffe`を指定します。  
-**  intr_vec_base
-    ** PICからの割り込み要求の最初の番号を指定します。(0x20以上)  
+- 引数
+    - imr
+        - PICのIMRにセットする値を指定します。16bitで上位8bitがslave用, 下位8bitをmaster用にしています。
+        - 例えばIRQ 0(PIT タイマーIC)の割り込みだけを有効にしたければ、`0xfffe`を指定します。  
+    - intr_vec_base
+        - PICからの割り込み要求の最初の番号を指定します。(0x20以上)  
 
 ```
 #define IO_PORT_PIC1_COMMAND 0x20
