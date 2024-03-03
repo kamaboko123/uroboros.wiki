@@ -365,6 +365,9 @@ IDTにはGate Descriptorと呼ばれる形式で、割り込み発生時のハ�
 割り込みハンドラの基本的なコードは以下のようなものです。(この例では割り込み番号0x24=シリアルポート割り込み)  
 
 ```
+;void int24_handler(void)
+;serial COM1(IRQ4)
+global int24_handler
 int24_handler:
     push 0x24
     push ds
@@ -372,6 +375,7 @@ int24_handler:
     push fs
     push gs
     pusha
+    ;call int_handler_serial
     call int_handler
     popa
     pop gs
@@ -395,15 +399,58 @@ uroborosでは、割り込みを受けると割り込み番号にかかわらず
 `iret`命令を呼ぶことで、元の処理に戻ることが出来ます。  
 
 #### 割り込みハンドラのメインの処理(C言語)
+`int_handler`は割り込み番号に応じて、必要な処理を呼び出しているだけです。  
+割り込み番号や割り込み前の各種レジスタは、スタック上に保存されています。  
+つまり、引数として受け取るようにすることで、これらのデータにアクセスすることが可能です。
 
 ```
+typedef struct IntrFrame{
+    //low address(stack top)
+
+    //pushed by pusha in int_handler
+    uint32_t edi;
+    uint32_t esi;
+    uint32_t ebp;
+    uint32_t org_esp; //original esp
+    uint32_t ebx;
+    uint32_t edx;
+    uint32_t ecx;
+    uint32_t eax;
+
+    //pushed by int_handler
+    uint16_t gs;
+    uint16_t padding1;
+    uint16_t fs;
+    uint16_t padding2;
+    uint16_t es;
+    uint16_t padding3;
+    uint16_t ds;
+    uint16_t padding4;
+    uint32_t intrnum;
+
+    //pushed by hardware when interrupt
+    //these data are used for return from interrupt handler
+
+    //uint32_t error; //一部の割り込み時にはerror codeがpushされるが、今はint20を前提にしておりint20ではerror codeはないので不要
+    uint32_t eip; // return address is used by iret
+    uint16_t cs;  // return code segment is used by iret
+    uint16_t padding5;
+    uint32_t eflags; //store flags register
+
+    //these data are pushed if interrupt occred when user mode
+    uint32_t esp;
+    uint16_t ss;
+    uint16_t padding6;
+} IntrFrame;
+
 void int_handler(IntrFrame iframe){
     if(iframe.intrnum == PIC_INTR_VEC_BASE + PIC_IRQ0){
         // timer
-        io_out8(IO_PORT_PIC1_OCW2, PIC_OCW2_CMD_EOI);
-        
         tick_timer();
-        
+        //先にEOIを送っておく
+        //スケジューラを呼ぶとコンテキストスイッチが起こってしまうため
+        pic_eoi(PIC_IRQ0);
+
         //タスクスイッチ用のタイマが発火したらスケジューラを呼び出してタスクを切り変える
         if(!q8_empty(SYSQ->task_timer)){
             q8_de(SYSQ->task_timer);
@@ -413,6 +460,13 @@ void int_handler(IntrFrame iframe){
     else if(iframe.intrnum == PIC_INTR_VEC_BASE + PIC_IRQ4){
         // COM1
         int_handler_serial();
+        pic_eoi(PIC_IRQ4);
+    }
+    else if(iframe.intrnum <= 0x1f){
+        char str[64];
+        sprintf(str, "\n!! EXCEPTION INT: 0x%02x !!\n", iframe.intrnum);
+        serial_putstr(str);
+        for(;;) io_hlt();
     }
     else {
         int_handler_null();
