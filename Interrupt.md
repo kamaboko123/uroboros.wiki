@@ -347,7 +347,7 @@ IDTにはGate Descriptorと呼ばれる形式で、割り込み発生時のハ�
 |                 16                 |                  16                   |
 +----------------------------------------------------------------------------+ 
 ```
-**offset_hi, offset_lo**: 割り込み時に呼び出すハンドラのアドレス。(上位,下位各16bit=32bit)  
+**offset_hi, offset_lo**: 割り込み時に呼び出すハンドラのアドレス。(上位,下位各16bitで合計32bit)  
 **selector**: 割り込みハンドラを実行するのに適切な[GDT](https://github.com/kamaboko123/uroboros/wiki/GDT)内のコードセグメントを指定します  
 **P**: 1をセットするとこのGate Descripterが有効になります  
 **DPL**: このGate Descripterを呼び出すことができる特権レベルを指定します(ただしハードウェア割り込みの場合は無視される)  
@@ -356,8 +356,104 @@ IDTにはGate Descriptorと呼ばれる形式で、割り込み発生時のハ�
   &emsp;**0xE**: 32bit 割り込みゲート(offsetで指定されたハンドラへジャンプする)  
   &emsp;**0xF**: 32bit トラップゲート(offsetで指定されたハンドラへジャンプする、割り込みと違いIFフラグはクリアされる)  
 
+### ITDR
+IDTRはIDTの先頭アドレスと、IDTのサイズを記録しているレジスタです。  
+以下のような構造になっています。  
+```
+48                                     15     0
++--------------------------------------+------+
+|              idt base                | size |
++--------------------------------------+------+
+```
+この形式でどこかのメモリ上にデータを配置し、`lidt`命令でアドレスを指定することで、上記で指定されるIDTが設定されます。  
 
-#### IDTの設定
+
+### IDTとIDTR設定のサンプルコード
+`set_idt`は上述のIDTエントリの構造体をもとにIDTエントリを設定しているだけです。  
+指定した割り込みベクタにハンドラが設定されます。  
+`GDT_SEGNUM_KERNEL_CODE`はカーネルのコードセグメントです。  
+詳細は(GDT)[https://github.com/kamaboko123/uroboros/wiki/GDT]の項目を参照してください。  
+(ひとまず現状ではすべての割り込みはカーネルのコードとして動作します。)  
+  
+`init_idt`では`set_idt`関数を使用して、各割り込みベクタにハンドラを設定し、IDTRにIDTのアドレス・サイズを設定しCPUにIDTを設定しています。  
+`int_handler_null`は、特に指定がない場合においてとりあえず設定しておくだけのハンドラです。(中では特に何もやりません)  
+なおサイズはx86では割り込みベクタは0-255なので、サイズは256 * 8 = 2048byteになります。  
+0x00-0x19については、CPUの例外(0除算、一般保護例外、ページフォールト、etc)になるので適切なハンドラを設定する必要があります。  
+これらの処理がまだできていないので、ここではとりあえずデバッグのためのハンドラだけ設定しています。  
+(ちなみにこれが呼ばれるとシリアルポートにベクタ番号を出力してOSは停止します)  
+
+```
+#define IDT_FLAG_INT_GATE 0x6
+#define IDT_FLAG_D_32 1 << 3
+#define IDT_FLAG_DPL_0 0 << 4
+#define IDT_FLAG_DPL_1 1 << 4
+#define IDT_FLAG_DPL_2 2 << 4
+#define IDT_FLAG_DPL_3 3 << 4
+#define IDT_FLAG_P 1 << 7
+
+typedef struct IDT{
+    uint16_t base_lo;
+    uint16_t sel;
+    uint8_t reserved;
+    uint8_t flags;
+    uint16_t base_hi;
+} __attribute__((__packed__)) IDT;
+
+typedef struct IDTR{
+    uint16_t size;
+    uint32_t base;
+} __attribute__((__packed__))IDTR;
+
+
+void set_idt(IDT *idt0, uint8_t vec_num, void (*handler)(void)){
+    IDT *idt = idt0 + vec_num;
+    idt->base_lo = (uint16_t)((uint32_t)handler & 0xffff);
+    idt->base_hi = (uint16_t)((uint32_t)handler >> 16);
+    idt->sel = GDT_SEGNUM_KERNEL_CODE * 8; //kernel code segment
+    idt->reserved = 0;
+    idt->flags = IDT_FLAG_INT_GATE | IDT_FLAG_D_32 | IDT_FLAG_DPL_0 | IDT_FLAG_P;
+}
+
+void init_idt(IDT *idt0, IDTR *idtr){
+    void *handler = (void *)int_handler_null;
+    for(int i = 0; i < 256; i++){
+        set_idt(idt0, i, handler);
+    }
+
+    idtr->size = 256 * sizeof(IDT);
+    idtr->base = (uint32_t)idt0;
+
+    set_idt(idt0, 0x00, int00_handler);
+    set_idt(idt0, 0x01, int01_handler);
+    set_idt(idt0, 0x02, int02_handler);
+    // 省略
+    set_idt(idt0, 0x1e, int1e_handler);
+    set_idt(idt0, 0x1f, int1f_handler);
+
+    //作ったGDTを読み込む
+    lidt((uint32_t)idtr);
+}
+```
+
+lidtはアセンブラで記述しています。  
+引数で指定されたIDTRのアドレスを読み込んで、litd命令に渡しているだけです。
+```
+;void lidt(uint32_t idtr)
+global lidt
+lidt:
+    mov eax, [esp+4]
+    lidt [eax]
+    ret
+```
+
+`init_idt`を呼んで、IDTの初期化後に必要に応じて適切なハンドラを設定していきます。
+```
+// int20(タイマ割り込み)
+set_idt((IDT *)IDT_ADDR, 0x20, int20_handler);
+// int24(シリアルポート割り込み)
+set_idt((IDT *)IDT_ADDR, 0x24, int24_handler);
+```
+
 
 ## 割り込みハンドラ
 
@@ -383,6 +479,11 @@ int24_handler:
     pop es
     pop ds
     add esp, 4
+    iret
+
+;void int_handler_null(void);
+global int_handler_null
+int_handler_null:
     iret
 ```
 まず最初に割り込み番号をスタックにpushします。  
