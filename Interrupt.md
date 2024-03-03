@@ -169,13 +169,17 @@ bit0-7: それぞれIRQ 0-7(slaveの場合はIRQ 8-15)のうち割り込みを�
 #define IO_PORT_PIC2_DATA 0xA1
 #define IO_PORT_PIC1_OCW2 0x20
 
-//非選択EOI
-#define PIC_OCW2_CMD_EOI 0x20
-
 #define PIC_ICW1_BASE 0x10
 #define PIC_ICW1_ICW4 0x01
 
 #define PIC_ICW4_8086 0x01
+
+// Master PICのどこにSlave PICがつながっているか
+// Master側とSlave側でフォーマットが異なる
+// Master側 00000100 (IR2につながっているので2bit目を立てる)
+#define PIC_ICW3_MASTER 0x04
+// Slave側 00000010 (Master側の番号をそのまま2進表記)
+#define PIC_ICW3_SLAVE  0x02
 
 void init_pic(uint16_t imr, uint32_t intr_vec_base){
     // imr: PICに設定するマスク(master=>下位8bit, slave=>上位8bit)
@@ -238,6 +242,30 @@ EOIにはいくつか種類がありますが、Uroborosで使うのは指定EOI
 このときOSがネストされた割り込みをサポートしない（割り込み処理中はCPUの割り込み許可フラグを無効にしている）場合、この優先度の高い割り込みを処理しないことになります。  
 ここで、割り込み処理完了後にPICに対して非選択EOIを発行すると、まだ処理していない優先度の高いISRのビットをクリアすることになってしまい、割り込みが正しく処理されません。  
 よって、OSがネストされた割り込みをサポートしない場合は非指定EOIの使用を避ける必要があるのではないかと考えられます。  
+
+#### サンプルコード
+引数にIRQ番号(0-15)を渡すことで、指定されたIRQに対する指定EOIを送信します。  
+**もし対象のIRQがslaveに存在する場合はslaveにも同じEOIを送る必要があります。**  
+また、slave側を先にクリアしておく必要があるようです。  
+おそらくレベルトリガモードで動作させている場合、先にmasterをクリアしてしまうと、slave側の割り込み要求が残ってしまい再びトリガしてしまうためだと思います。(この理解が合っていればエッジトリガモードなら関係ないかも)  
+
+```
+//コマンドポートに送信する
+#define IO_PORT_PIC1_OCW2 0x20
+#define PIC_OCW2_CMD_EOI_BASE 0x60
+
+void pic_eoi(uint8_t irq){
+    if(irq >= 8){
+        // slave側、master側それぞれにEOIを送る(slaveはIRQ2に繋がっている)
+        // どちらにも同じIRQ番号を送っているケースも見られたので、CPUかチップセットでうまいことやってくれるのかもしれない
+        io_out8(IO_PORT_PIC2_COMMAND, PIC_OCW2_CMD_EOI_BASE % 7);
+        io_out8(IO_PORT_PIC1_COMMAND, PIC_OCW2_CMD_EOI_BASE + PIC_IMR_IRQ2);
+    }
+    else{
+        io_out8(IO_PORT_PIC1_COMMAND, PIC_OCW2_CMD_EOI_BASE | irq);
+    }
+}
+```
 
 ### 8259 PICの参考文献
 [8259データシート](https://pdos.csail.mit.edu/6.828/2004/readings/hardware/8259A.pdf)  
