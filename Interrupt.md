@@ -53,6 +53,25 @@ x86では8259はCASピンを通してカスケード接続されています。
 slaveからの割り込み要求はmasterのIR2に接続され、masterを通じてCPUに割り込み要求が発行されます。  
 8259 1つだと8個しか割り込みを扱えませんが、カスケード接続することにより15個の割り込みを扱うことができます。  
 なお、8259は最大8個のチップをカスケードし最大64個の割り込みを扱うことができるようです。  
+```
+                 [CPU]
+                   |             +---------------------
+                   |             |                     |
+            +-----------------+  |               +-----------------+
+            |   Master PIC    |  |               |   Slave PIC     |
+            |                 |  |               |                 |
+    IRQ0----| Timer           |  |   IRQ0(8) ----| Real-Time Clock |
+    IRQ1----| Keyboard        |  |   IRQ1(9) ----| [Reserved]      |
++---IRQ2----| [Slave PIC]     |  |   IRQ2(10)----| [Reserved]      |
+|   IRQ3----| Serial Port 2   |  |   IRQ3(11)----| Mouse           |
+|   IRQ4----| Serial Port 1   |  |   IRQ4(12)----| Co-Processor    |
+|   IRQ5----| Parallel Port 2 |  |   IRQ5(13)----| Audio Device    |
+|   IRQ6----| Floppy Drive    |  |   IRQ6(14)----| Network Card    |
+|   IRQ7----| Parallel Port 1 |  |   IRQ7(15)----| USB Controller  |
+|           +-----------------+  |               +-----------------+
+|                                |
++--------------------------------+
+```
   
 masterの割り込みはIRQ0-7, slaveの割り込みはIRQ8-15として各IRピンに対する割り込み要求に対して番号が振られています。  
 割り込み要求は、後ろに割り込み番号をつけてIRQn(InteRrupt reQuest)と表現されます。  
