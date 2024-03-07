@@ -38,8 +38,15 @@ WIP
 ```
 ```
 
-## TSS Desciptor
+## TSS Descriptor
+TSS DescriptorはTSSのアドレスを示すデータ構造です。  
+TSSはハードウェアによるタスクスイッチや、割り込み時のスタックの切り替えに使用されるデータ構造です。  
+(Uroborosでは後者の用途でのみ使用しています)  
+ここではTSS Descriptorのみを示します。  
+TSSについては、[InterruptのTSSの項目](https://github.com/kamaboko123/uroboros/wiki/Interrupt#tss)を参照してください。  
+```
 WIP
+```
 
 ## GDTのセットアップ
 uroborosでは、セグメントによるメモリ管理はページングで実装し、セグメントは使用しません。  
