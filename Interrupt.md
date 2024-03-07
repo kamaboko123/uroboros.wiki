@@ -372,7 +372,7 @@ IDTRはIDTの先頭アドレスと、IDTのサイズを記録しているレジ�
 `set_idt`は上述のIDTエントリの構造体をもとにIDTエントリを設定しているだけです。  
 指定した割り込みベクタにハンドラが設定されます。  
 `GDT_SEGNUM_KERNEL_CODE`はカーネルのコードセグメントです。  
-詳細は(GDT)[https://github.com/kamaboko123/uroboros/wiki/GDT]の項目を参照してください。  
+詳細は[GDT](https://github.com/kamaboko123/uroboros/wiki/GDT)の項目を参照してください。  
 (ひとまず現状ではすべての割り込みはカーネルのコードとして動作します。)  
   
 `init_idt`では`set_idt`関数を使用して、各割り込みベクタにハンドラを設定し、IDTRにIDTのアドレス・サイズを設定しCPUにIDTを設定しています。  
@@ -479,7 +479,7 @@ esp0: 特権レベル0に権限が変更されたときに切り替える先の�
 
 ### TSS Descriptorの構造
 TSS Descriptorは、GDTのエントリの一つであり、TSSのアドレスを示すのに使われます。  
-詳細はGDTのページを参照してください。  
+詳細は詳細は[GDT](https://github.com/kamaboko123/uroboros/wiki/GDT)のページを参照してください。  
 基本的な構造はSegment Descriptorと同じですが、Sフラグは1にセットする必要があります。  
 あとは、baseでTSSのアドレス、limitでTSSのサイズを入れるだけです。  
 
