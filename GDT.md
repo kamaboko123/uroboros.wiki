@@ -38,7 +38,7 @@ WIP
 ```
 ```
 
-## TSS
+## TSS Desciptor
 WIP
 
 ## GDTのセットアップ
