@@ -484,6 +484,72 @@ TSS Descriptorは、GDTのエントリの一つであり、TSSのアドレスを
 あとは、baseでTSSのアドレス、limitでTSSのサイズを入れるだけです。  
 
 ### TSSの初期化
+GDTのセットアップのあとに実行される前提の関数です。  
+tss0は、TSSへのポインタです。  
+tss0_descがGDTのtss0を参照するTSS Descriptorへのポインタです。  
+
+```
+#define GDT_IDT_HEAD_ADDR   0x00F00000
+#define GDT_ADDR            GDT_IDT_HEAD_ADDR
+#define GDT_SEG_COUNT 5                                                    
+#define GDT_SEGNUM_TSS0     GDT_SEG_COUNT //TSS descripterはGDTの後ろに置く
+
+#define GDT_SEGNUM_KERNEL_DATA 1
+#define KERNEL_STACK_V      0x03000000
+
+#define GDT_TYPE_TSS32 9
+
+void init_tss(TSS32 *tss0, GDT_SEG_DESC *tss0_desc, GDTR *gdtr){
+    tss0_desc->limit_low =  sizeof(TSS32)  & 0x0000ffff;
+    tss0_desc->limit_high = (sizeof(TSS32) & 0x000f0000) >> 16;
+    tss0_desc->base_low =  (uint32_t)tss0  & 0x0000ffff;
+    tss0_desc->base_mid =  ((uint32_t)tss0 & 0x00ff0000) >> 16;
+    tss0_desc->base_high = ((uint32_t)tss0 & 0xff000000) >> 24;
+    tss0_desc->type = GDT_TYPE_TSS32;
+    tss0_desc->s = 0;   // 0=システムセグメント
+    tss0_desc->dpl = 3;
+    tss0_desc->p = 1;
+    tss0_desc->avl = 0;
+    tss0_desc->db = 0;  //TSSの場合はビジーフラグ(このTSSが選択されていると立つ？)
+    tss0_desc->g = 0;   //0=limitはbyte単位、1=limitは4KB単位
+
+    tss0->esp0 = KERNEL_STACK_V;
+    tss0->ss0 = GDT_SEGNUM_KERNEL_DATA << 3;
+    
+    //GDTRの更新
+    gdtr->size += sizeof(GDT_SEG_DESC);
+    lgdt((uint32_t)gdtr);
+
+    //tss読み込み
+    //GDTのオフセットで指定
+    ltr(GDT_SEGNUM_TSS0 << 3);
+}
+
+;void ltr(uint32_t tss0)
+global ltr
+ltr:
+    mov eax, [esp + 4]
+    ltr ax
+    ret
+
+//カーネルのセットアップ処理内で...
+//TSS初期化
+TSS32 *tss0 = (TSS32 *)kvmalloc(sizeof(TSS32));
+init_tss(tss0, (GDT_SEG_DESC *)GDT_ADDR + GDT_SEGNUM_TSS0, (GDTR *)GDTR_ADDR);
+```
+
+まず、TSS用のメモリを確保します。  
+そして、上記で確保したメモリへのポインタ、TSS Descriptorへのポインタ、GDTRのポインタを渡します。  
+TSS Descriptorは、Segment Descriptorと構造は同じなので、構造体は使いまわしています。  
+baseでTSSのアドレス, limitでTSSのサイズを設定します。  
+注意すべきはSフラグで、TSSの場合は1をセットする必要があります。  
+  
+TSSには、`esp0`と`ss0`のみを設定すればOKです。  
+最低限これが設定されていれば、割り込み時のスタックの切り替えはできます。  
+  
+TSS DescriptorとTSSの設定ができたら、GDTRとTRに反映させます。  
+TSSの追加により、GDTエントリが追加されたので、GDTのサイズを1エントリ分増加させます。  
+TRレジスタには、GDT上のTSSのオフセットを設定します。  
 
 ## 割り込みハンドラ
 割り込みハンドラで何をやるべきかを理解するためには、まず割り込み発生時にCPUが何を行うかを知る必要があります。  
@@ -549,18 +615,6 @@ iret命令は、一つの命令で以下を行います。
       - `esp`を下記戻す
       - `ss` を書き戻す
 これにより、実行前のプログラムからすれば割り込み前後で、スタックや各種レジスタの状態に変化はなく、そのまま処理を続けることができます。  
-
-### 特権レベルと割り込み
-#### DPLのチェック
-ゲートディスクリプタのDPLチェックはソフトウェア割り込み(INT命令)が使用されたときに行われる。  
-ハードウェア割り込みの場合はこのチェックが行われない。  
-CPLが0以外のときにハードウェア割り込みが発生した場合、DPLチェックがないだけで特権レベル変更として扱われる？（ss, espも積まれる？）
-
-#### 割り込み発生時にCPLとDPLが同じ場合
-WIP
-
-#### 割り込み発生時にCPLと割り込み先のDPLが異なる場合
-WIP
 
 
 ### 割り込みハンドラの入り口(アセンブラ)
