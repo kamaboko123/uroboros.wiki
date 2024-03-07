@@ -469,7 +469,7 @@ TSSはハードウェアでタスクスイッチを行うために使用され�
 割り込み発生時には、現在設定されているTSSが参照され、遷移先の権限レベルに応じてTSSで指定されるスタックへの切り替わりが行われます。  
 
 ### TSSの構造
-TSSは以下のような構造になっていますが、ハードウェアタスクスイッチを利用しない場合、設定が必要なのは`ss0`と`esp0`のみです。  
+TSSは以下のような構造になっていますが、ハードウェアタスクスイッチを利用しない場合、設定が必要なのは`SS0`と`ESP0`のみです。  
 それ以外については省略します。
 ```
 31            15            0
@@ -525,9 +525,12 @@ TSSは以下のような構造になっていますが、ハードウェアタ�
 |   reserved  |     SS0     |
 +-------------+-------------+
 |           ESP0            |
++-------------+-------------+
+|   reserved  |    LINK     |
++-------------+-------------+
 ```
-ss0: 特権レベル0に権限が変更されたときに切り替える先のスタックのセグメント
-esp0: 特権レベル0に権限が変更されたときに切り替える先のスタックの頂点のアドレス
+ss0: 特権レベル0に権限が変更されたときに切り替える先のスタックのセグメントセレクタ  
+esp0: 特権レベル0に権限が変更されたときに切り替える先のスタックの頂点のアドレス  
 
 ### TSS Descriptorの構造
 TSS Descriptorは、GDTのエントリの一つであり、TSSのアドレスを示すのに使われます。  
@@ -563,6 +566,53 @@ init_tss(tss0, (GDT_SEG_DESC *)GDT_ADDR + GDT_SEGNUM_TSS0, (GDTR *)GDTR_ADDR);
 #define KERNEL_STACK_V      0x03000000
 
 #define GDT_TYPE_TSS32 9
+
+typedef struct TSS32{
+    uint16_t link;
+    uint16_t reserved0;
+    
+    uint32_t esp0;
+    uint16_t ss0;
+    uint16_t reserved1;
+
+    uint32_t esp1;
+    uint16_t ss1;
+    uint16_t reserved2;
+
+    uint32_t esp2;
+    uint16_t ss2;
+    uint16_t reserved3;
+
+    uint32_t cr3;
+    uint32_t eip;
+    uint32_t eflags;
+    uint32_t eax;
+    uint32_t ecx;
+    uint32_t edx;
+    uint32_t ebx;
+    uint32_t esp;
+    uint32_t ebp;
+    uint32_t esi;
+    uint32_t edi;
+
+    uint16_t es;
+    uint16_t reserved4;
+    uint16_t cs;
+    uint16_t reserved5;
+    uint16_t ss;
+    uint16_t reserved6;
+    uint16_t ds;
+    uint16_t reserved7;
+    uint16_t fs;
+    uint16_t reserved8;
+    uint16_t gs;
+
+    uint16_t ldtr;
+    uint16_t reserved9;
+    uint16_t reserved10;
+    uint16_t iopb;
+    uint32_t ssp;
+} __attribute__((__packed__)) TSS32;
 
 void init_tss(TSS32 *tss0, GDT_SEG_DESC *tss0_desc, GDTR *gdtr){
     tss0_desc->limit_low =  sizeof(TSS32)  & 0x0000ffff;
@@ -604,7 +654,7 @@ TSS Descriptorは、Segment Descriptorと構造は同じなので、構造体は
 baseでTSSのアドレス, limitでTSSのサイズを設定します。  
 注意すべきはSフラグで、TSSの場合は1をセットする必要があります。  
   
-TSSには、`esp0`と`ss0`のみを設定すればOKです。  
+TSSには、`ESP0`と`SS0`のみを設定すればOKです。  
 最低限これが設定されていれば、割り込み時のスタックの切り替えはできます。  
   
 TSS DescriptorとTSSの設定ができたら、GDTRとTRに反映させます。  
