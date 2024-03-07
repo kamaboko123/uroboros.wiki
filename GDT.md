@@ -94,7 +94,7 @@ GDTをセットアップする関数です。
 #define GDT_SEGNUM_KERNEL_CODE 2     
 #define GDT_SEGNUM_APP_DATA 3        
 #define GDT_SEGNUM_APP_CODE 4        
-#define GDT_COUNT 5                  
+#define GDT_SEG_COUNT 5                  
 
 #define GDT_TYPE_DATA 0 << 3        
 #define GDT_TYPE_CODE 1 << 3        
@@ -103,8 +103,8 @@ GDTをセットアップする関数です。
 #define GDT_TYPE_CODE_RE 1 << 1     
 #define GDT_TYPE_DATA_RW 1 << 1     
 
-void init_gdt(GDT *gdt, GDTR *gdtr){
-    //null descriptor
+void init_gdt(GDT_SEG_DESC *gdt, GDTR *gdtr){
+    //null descripter
     gdt[GDT_SEGNUM_NULL].limit_low = 0;
     gdt[GDT_SEGNUM_NULL].limit_high = 0;
     gdt[GDT_SEGNUM_NULL].base_low = 0;
@@ -145,8 +145,8 @@ void init_gdt(GDT *gdt, GDTR *gdtr){
     gdt[GDT_SEGNUM_KERNEL_CODE].avl = 0;
     gdt[GDT_SEGNUM_KERNEL_CODE].db = 1;
     gdt[GDT_SEGNUM_KERNEL_CODE].g = 1;
-
-    //application data
+    
+    //user data
     gdt[GDT_SEGNUM_APP_DATA].limit_low = 0xffff;
     gdt[GDT_SEGNUM_APP_DATA].limit_high = 0xf;
     gdt[GDT_SEGNUM_APP_DATA].base_low = 0;
@@ -160,7 +160,7 @@ void init_gdt(GDT *gdt, GDTR *gdtr){
     gdt[GDT_SEGNUM_APP_DATA].db = 1;
     gdt[GDT_SEGNUM_APP_DATA].g = 1;
 
-    //application code segment
+    //user code segment
     gdt[GDT_SEGNUM_APP_CODE].limit_low = 0xffff;
     gdt[GDT_SEGNUM_APP_CODE].limit_high = 0xf;
     gdt[GDT_SEGNUM_APP_CODE].base_low = 0;
@@ -175,7 +175,7 @@ void init_gdt(GDT *gdt, GDTR *gdtr){
     gdt[GDT_SEGNUM_APP_CODE].g = 1;
 
     //GDTR
-    gdtr->size = GDT_COUNT * sizeof(GDT);
+    gdtr->size = GDT_SEG_COUNT * sizeof(GDT_SEG_DESC);
     gdtr->base = (uint32_t)gdt;
 
     //作ったGDTを読み込む
