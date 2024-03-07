@@ -487,6 +487,15 @@ TSS Descriptorは、GDTのエントリの一つであり、TSSのアドレスを
 GDTのセットアップのあとに実行される前提の関数です。  
 tss0は、TSSへのポインタです。  
 tss0_descがGDTのtss0を参照するTSS Descriptorへのポインタです。  
+  
+まず、TSS用のメモリを確保します。  
+そして、初期化用関数に確保したTSSは用領域へのポインタ、TSS Descriptorへのポインタ、GDTRのポインタを渡します。  
+```
+//カーネルのセットアップ処理内で...
+//TSS初期化
+TSS32 *tss0 = (TSS32 *)kvmalloc(sizeof(TSS32));
+init_tss(tss0, (GDT_SEG_DESC *)GDT_ADDR + GDT_SEGNUM_TSS0, (GDTR *)GDTR_ADDR);
+```
 
 ```
 #define GDT_IDT_HEAD_ADDR   0x00F00000
@@ -524,22 +533,17 @@ void init_tss(TSS32 *tss0, GDT_SEG_DESC *tss0_desc, GDTR *gdtr){
     //GDTのオフセットで指定
     ltr(GDT_SEGNUM_TSS0 << 3);
 }
-
+```
+ltrはアセンブラで記述します。
+```
 ;void ltr(uint32_t tss0)
 global ltr
 ltr:
     mov eax, [esp + 4]
     ltr ax
     ret
-
-//カーネルのセットアップ処理内で...
-//TSS初期化
-TSS32 *tss0 = (TSS32 *)kvmalloc(sizeof(TSS32));
-init_tss(tss0, (GDT_SEG_DESC *)GDT_ADDR + GDT_SEGNUM_TSS0, (GDTR *)GDTR_ADDR);
 ```
 
-まず、TSS用のメモリを確保します。  
-そして、上記で確保したメモリへのポインタ、TSS Descriptorへのポインタ、GDTRのポインタを渡します。  
 TSS Descriptorは、Segment Descriptorと構造は同じなので、構造体は使いまわしています。  
 baseでTSSのアドレス, limitでTSSのサイズを設定します。  
 注意すべきはSフラグで、TSSの場合は1をセットする必要があります。  
