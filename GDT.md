@@ -42,11 +42,10 @@ WIP
 TSS DescriptorはTSSのアドレスを示すデータ構造です。  
 TSSはハードウェアによるタスクスイッチや、割り込み時のスタックの切り替えに使用されるデータ構造です。  
 (Uroborosでは後者の用途でのみ使用しています)  
-ここではTSS Descriptorのみを示します。  
-TSSについては、[InterruptのTSSの項目](https://github.com/kamaboko123/uroboros/wiki/Interrupt#tss)を参照してください。  
-```
-WIP
-```
+データ構造としては、Segment Descriptorと同じです。  
+typeに9(`1001`)を指定すると、32bit TSSを示すTSS Descriptorになります。  
+また、baseにはTSSのアドレス、limitにはTSSのサイズを指定します。  
+TSSの詳しい説明は、[InterruptのTSSの項目](https://github.com/kamaboko123/uroboros/wiki/Interrupt#tss)を参照してください。  
 
 ## GDTのセットアップ
 uroborosでは、セグメントによるメモリ管理はページングで実装し、セグメントは使用しません。  
@@ -115,6 +114,7 @@ void init_gdt(GDT_SEG_DESC *gdt, GDTR *gdtr){
     gdt[GDT_SEGNUM_NULL].dpl = 0;
     gdt[GDT_SEGNUM_NULL].p = 0;
     gdt[GDT_SEGNUM_NULL].avl = 0;
+    gdt[GDT_SEGNUM_NULL].zero = 0;
     gdt[GDT_SEGNUM_NULL].db = 0;
     gdt[GDT_SEGNUM_NULL].g = 0;
 
@@ -129,6 +129,7 @@ void init_gdt(GDT_SEG_DESC *gdt, GDTR *gdtr){
     gdt[GDT_SEGNUM_KERNEL_DATA].dpl = 0;
     gdt[GDT_SEGNUM_KERNEL_DATA].p = 1;
     gdt[GDT_SEGNUM_KERNEL_DATA].avl = 0;
+    gdt[GDT_SEGNUM_KERNEL_DATA].zero = 0;
     gdt[GDT_SEGNUM_KERNEL_DATA].db = 1;
     gdt[GDT_SEGNUM_KERNEL_DATA].g = 1;
 
@@ -143,6 +144,7 @@ void init_gdt(GDT_SEG_DESC *gdt, GDTR *gdtr){
     gdt[GDT_SEGNUM_KERNEL_CODE].dpl = 0;
     gdt[GDT_SEGNUM_KERNEL_CODE].p = 1;
     gdt[GDT_SEGNUM_KERNEL_CODE].avl = 0;
+    gdt[GDT_SEGNUM_KERNEL_CODE].zero = 0;
     gdt[GDT_SEGNUM_KERNEL_CODE].db = 1;
     gdt[GDT_SEGNUM_KERNEL_CODE].g = 1;
     
@@ -157,6 +159,7 @@ void init_gdt(GDT_SEG_DESC *gdt, GDTR *gdtr){
     gdt[GDT_SEGNUM_APP_DATA].dpl = 3;
     gdt[GDT_SEGNUM_APP_DATA].p = 1;
     gdt[GDT_SEGNUM_APP_DATA].avl = 0;
+    gdt[GDT_SEGNUM_APP_DATA].zero = 0;
     gdt[GDT_SEGNUM_APP_DATA].db = 1;
     gdt[GDT_SEGNUM_APP_DATA].g = 1;
 
@@ -171,6 +174,7 @@ void init_gdt(GDT_SEG_DESC *gdt, GDTR *gdtr){
     gdt[GDT_SEGNUM_APP_CODE].dpl = 3;
     gdt[GDT_SEGNUM_APP_CODE].p = 1;
     gdt[GDT_SEGNUM_APP_CODE].avl = 0;
+    gdt[GDT_SEGNUM_APP_CODE].zero = 0;
     gdt[GDT_SEGNUM_APP_CODE].db = 1;
     gdt[GDT_SEGNUM_APP_CODE].g = 1;
 
