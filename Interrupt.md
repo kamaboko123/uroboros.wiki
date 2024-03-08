@@ -535,8 +535,11 @@ esp0: 特権レベル0に権限が変更されたときに切り替える先の�
 ### TSS Descriptorの構造
 TSS Descriptorは、GDTのエントリの一つであり、TSSのアドレスを示すのに使われます。  
 詳細は詳細は[GDT](https://github.com/kamaboko123/uroboros/wiki/GDT)のページを参照してください。  
-基本的な構造はSegment Descriptorと同じですが、Sフラグは1にセットする必要があります。  
-あとは、baseでTSSのアドレス、limitでTSSのサイズを入れるだけです。  
+基本的な構造はSegment Descriptorと同じですが、Sフラグを1にセットする必要があります。  
+Sフラグが1のとき、Segment Descriptorは、システムセグメントと呼ばれる特殊なセグメントとして扱われます。  
+TSSもシステムセグメントのひとつで、他にもコールゲートやトラップゲートなどがあります。  
+システムセグメントのうちどの種別なのかはtypeフィールドで区別され、32bit TSSの場合は9(1001)です。  
+また、baseにはTSSのアドレス、limitにはTSSのサイズを入れるだけです。  
 
 ### TR
 TR(Task Register)は現在のTSSを示すTSS Descriptorを保持しているレジスタです。  
