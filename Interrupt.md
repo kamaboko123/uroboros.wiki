@@ -793,10 +793,10 @@ uroborosでは、割り込みを受けると割り込み番号にかかわらず
 `iret`命令を呼ぶことで、元の処理に戻ることが出来ます。  
 
 #### 割り込みハンドラのメインの処理(C言語)
-`int_handler`は割り込み番号に応じて、必要な処理を呼び出しているだけです。  
+`int_handler`は割り込み番号に応じて、必要な処理を呼び出すだけの関数です。  
 (色々関数を呼び出していますが、それらの関数の中身は他のページで説明しています。ここで重要なのは割り込み番号に応じて呼ぶ関数を分けているという点です。)  
-割り込み番号や割り込み前の各種レジスタは、スタック上に保存されています。  
-つまり、引数として受け取るようにすることで、これらのデータにアクセスすることが可能です。
+割り込み番号や割り込み前の各種レジスタは、上述の割り込みハンドラによりスタック上に保存されています。  
+つまり、これらの値は引数として受け取ることができます。
 
 ```
 typedef struct IntrFrame{
@@ -826,7 +826,7 @@ typedef struct IntrFrame{
     //pushed by hardware when interrupt
     //these data are used for return from interrupt handler
 
-    //uint32_t error; //一部の割り込み時にはerror codeがpushされるが、今はint20を前提にしておりint20ではerror codeはないので不要
+    //uint32_t error; //一部の割り込み時にはerror codeがpushされるが、今はerror codeがない割り込みのみだけ想定
     uint32_t eip; // return address is used by iret
     uint16_t cs;  // return code segment is used by iret
     uint16_t padding5;
