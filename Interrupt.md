@@ -707,7 +707,7 @@ TRは現在使用中のTSS Descriptorが入るだけであり、TRレジスタ�
 |             |
 |             |
 +-------------+
-|  error_code | <- esp after interrupt
+|error_code(*)| <- esp after interrupt
 +-------------+
 |  eip        |
 +-------------+
@@ -739,6 +739,9 @@ DPL(Descriptor Privilege Level=割り込み発生時に実行するコードの�
 このとき、割り込み発生前の`ss`と`esp`が切替後のスタックにpushされます。  
 `iret`命令で、元の処理に戻る際に、権限レベルが変化していた場合(`cs`がCPLと異なる場合)は、必要に応じてこれらの値をpopして戻してくれます。  
   
+また、`error_code`についても一部の割り込みが発生したときにCPUにより自動的にpushされます。  
+error_codeは、例外によるで使用され、その例外が発生した要因や例外の詳細を示すために使用されます。  
+  
 #### iret命令
 `iret`命令は、割り込み時にスタックにpushされている値をpopし、それぞれレジスタに書き戻し、割り込みが発生する前の処理に戻します。  
 iret命令は、一つの命令で以下を行います。  
@@ -754,32 +757,35 @@ iret命令は、一つの命令で以下を行います。
 割り込みハンドラの基本的なコードは以下のようなものです。(この例では割り込み番号0x24=シリアルポート割り込み)  
 
 ```
-;void int24_handler(void)
-;serial COM1(IRQ4)
-global int24_handler
-int24_handler:
-    push 0x24
+global int20_handler
+int20_handler:
+    push 0
+    push 0x20
     push ds
     push es
     push fs
     push gs
     pusha
-    ;call int_handler_serial
+    jmp all_interrupt
+
+global all_interrupt
+global all_interrupt_ret
+all_interrupt:
     call int_handler
+all_interrupt_ret:
     popa
     pop gs
     pop fs
     pop es
     pop ds
-    add esp, 4
-    iret
-
-;void int_handler_null(void);
-global int_handler_null
-int_handler_null:
+    add esp, 8
     iret
 ```
-まず最初に割り込み番号をスタックにpushします。  
+まず最初に0をスタックにpushしていますが、これはダミーのデータです。  
+前述の通り一部の割り込みではエラーコードがpushされる場合があります。  
+エラーコードがある割り込みとそうではない割り込みで、データ構造をあわせるためにここでダミーのデータをpushしています。  
+  
+次に割り込み番号をスタックにpushします。  
 uroborosでは、割り込みを受けると割り込み番号にかかわらず、いったん`int_handler`というCで書かれた関数に飛ぶようにしています。  
 `int_handler`は割り込み番号に応じて、適切な処理を呼び出す関数です。(後述)  
 この関数内でどの割り込みの種類が来たのかを判別するためにここで割り込み番号をスタックに積んでいます。(`int_handler`には、後続の処理でpushされるレジスタ等を含んだ構造体を引数として渡すことになります)  
@@ -787,8 +793,9 @@ uroborosでは、割り込みを受けると割り込み番号にかかわらず
 これは割り込み発生時のレジスタの値を記憶しておいて、割り込み処理から元の処理に戻る際に元に戻すためです。  
 もし、元の処理に戻った際にこれらのレジスタの値が割り込み処理の中で破壊されていると、元の処理が正常に行えなくなってしまいます。  
 そして、`int_handler`関数を呼び出し、`int_handler`は内部で割り込み番号に応じた処理を行います。  
+  
 この`int_handler`関数から戻ってくると、スタック上に保存しておいたレジスタの値を逆順でpopして元のレジスタに戻していきます。  
-最初に積んだ割り込み番号を破棄するため、スタックポインタを4byte分加算します。  
+最初に積んだダミーデータ(一部の例外の場合はエラーコードになります)と割り込み番号を破棄するため、スタックポインタを8byte分加算します。  
 これで割り込みハンドラが呼ばれた直後の状態に戻りました。  
 `iret`命令を呼ぶことで、元の処理に戻ることが出来ます。  
 
@@ -826,7 +833,7 @@ typedef struct IntrFrame{
     //pushed by hardware when interrupt
     //these data are used for return from interrupt handler
 
-    //uint32_t error; //一部の割り込み時にはerror codeがpushされるが、今はerror codeがない割り込みのみだけ想定
+    uint32_t error; //一部の割り込み時にはerror codeがpushされる
     uint32_t eip; // return address is used by iret
     uint16_t cs;  // return code segment is used by iret
     uint16_t padding5;
