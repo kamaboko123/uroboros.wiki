@@ -65,8 +65,53 @@ PITの割り込みが入ると、それぞれのタイマのカウンタをデ�
 | timer0 | <-> | timer1 | <-> | timer2 | <-> | timer(N) | 
 +--------+     +--------+     +--------+     +----------+
 ```
+  
+まずはタイマ用の構造体を用意します。
+```
+typedef struct TIMER{
+    struct TIMER *next;
+    struct TIMER *prev;
+    Queue8 *q;
+    uint32_t interval;
+    uint32_t count;
+} TIMER;
+
+typedef struct TIMERCTL{
+    TIMER *t;
+} TIMERCTL;
+```
+TIMER構造体は、タイマごとに作られます。  
+前述の通り双方向リストとするため、前方と後方へのポインタを持ちます。  
+Queue8のポインタは、タイマが発火した際にその旨を通知するためのFIFO(キュー)です。  
+intervalは、タイマが発火する間隔です。  
+countは、このタイマ用のカウンタです。intervalの値で初期化され、割り込みが入るたびにデクリメントされて、0になると発火とみなされintevalの値に戻ります。  
+  
+TIMERCTL構造体は、タイマ全体を管理するための構造体で、OS上に１つだけ作成されます。  
+現在は、リストの先頭タイマへのポインタのみを保持しているだけです。  
+
+#### 初期化
+```
+void init_timer(){
+    timerctl =(TIMERCTL *) kvmalloc(sizeof(TIMERCTL));
+
+    // dummy
+    timerctl->t = (TIMER *)kvmalloc(sizeof(TIMER));
+    timerctl->t->next = NULL;
+    timerctl->t->prev = NULL;
+    timerctl->t->q = NULL;
+    timerctl->t->interval = 0;
+    timerctl->t->count = 0;
+}
+```
+まずは、TIMERCTL用の領域を確保します。  
+続いてリストの先頭のTIMER用の領域を確保し、初期化していきます。  
+先頭のタイマはダミーであり、これ自体はタイマとして動作しません。  
+(ダミーがあると各タイマがリストの先頭である場合の条件分岐を省略でき、コードの実装が簡単になるのでとりあえず作っています。)  
+そのため、FIFOも不要ですし、intervalもとりあえず0としておきます。後述しますがintervalが0のタイマは動作させません。 
+
 
 #### 割り込みによるカウントアップ
+
 #### 発火
 ### 利用例
 #### タスク切り替え
