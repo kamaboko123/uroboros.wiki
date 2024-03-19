@@ -61,7 +61,7 @@ WIP
 ```
 ```
 
-## TSS Descriptor
+### TSS Descriptor
 TSS DescriptorはTSSのアドレスを示すデータ構造です。  
 TSSはハードウェアによるタスクスイッチや、割り込み時のスタックの切り替えに使用されるデータ構造です。  
 (Uroborosでは後者の用途でのみ使用しています)  
