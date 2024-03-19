@@ -269,8 +269,59 @@ void init_timer(){
 (ダミーがあると各タイマがリストの先頭である場合の条件分岐を省略でき、コードの実装が簡単になるのでとりあえず作っています。)  
 そのため、FIFOも不要ですし、intervalもとりあえず0としておきます。後述しますがintervalが0のタイマは動作させません。 
 
+#### タイマの作成と割り当て
+```
+TIMER *alloc_timer(Queue8 *q, uint32_t interval){
+    bool iflag = load_int_flag();
+    io_cli();
+    TIMER *t = timerctl->t;
+
+    while(t->next != NULL) t = t->next;
+    TIMER *new_timer = (TIMER *)kvmalloc(sizeof(TIMER));
+
+    new_timer->next = NULL;
+    new_timer->prev = t;
+    new_timer->q = q;
+    new_timer->interval = interval;
+    new_timer->count = interval;
+    t->next = new_timer;
+    store_int_flag(iflag);
+
+    return new_timer;
+}
+
+void free_timer(TIMER *t){
+    bool iflag = load_int_flag();
+    io_cli();
+
+    if(t->next == NULL){
+        t->prev->next = t->next; //NULL
+    }
+    else{
+        //次がある場合は繋ぎ変え
+        t->prev->next = t->next;
+        t->next->prev = t->prev;
+    }
+    //先頭にはdummyのtimerがあるので、前がないケースは考慮不要
+    kvfree(t);
+    store_int_flag(iflag);
+}
+
+```
 
 #### 割り込みによるカウントアップ
+```
+void tick_timer(){
+    for(TIMER *t = timerctl->t; t != NULL; t = t->next){
+        if(t->interval == 0) continue;
+        t->count--;
+        if(t->count == 0){
+            q8_in(t->q, 1);
+            t->count = t->interval;
+        }
+    }
+}
+```
 
 #### 発火
 ### 利用例
