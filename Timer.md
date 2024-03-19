@@ -324,5 +324,18 @@ void tick_timer(){
 ```
 
 #### 発火
+
+```
+void task_timer(void){
+    for(;;){
+        if(!q8_empty(SYSQ->app1)){
+            //タイマが作動したときの処理
+            //次に備えて空にしておく
+            q8_de(SYSQ->app1);
+        }
+    }
+}
+```
+
 ### 利用例
 #### タスク切り替え
