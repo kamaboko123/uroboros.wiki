@@ -271,7 +271,14 @@ void init_timer(){
 
 #### タイマの作成と割り当て
 ```
-TIMER *alloc_timer(Queue8 *q, uint32_t interval){
+// タイマの動作モード
+// CONTINUES: タイマは指定されたキューにデータが入っていても定期的にデータを入れ続けます
+// ONESHOT  : タイマは指定されたキューにデータが入っていない場合、データを入れません
+#define TIMER_MODE_CONTINUES 0
+#define TIMER_MODE_ONESHOT   1
+
+TIMER *alloc_timer(Queue8 *q, uint32_t interval, uint8_t mode){
+    //自動的にタイマを作動させたくない場合は、この関数を呼ぶ前にqueueになにかデータを入れておく
     bool iflag = load_int_flag();
     io_cli();
     TIMER *t = timerctl->t;
@@ -284,6 +291,7 @@ TIMER *alloc_timer(Queue8 *q, uint32_t interval){
     new_timer->q = q;
     new_timer->interval = interval;
     new_timer->count = interval;
+    new_timer->mode = mode;
     t->next = new_timer;
     store_int_flag(iflag);
 
@@ -316,6 +324,10 @@ void tick_timer(){
         if(t->interval == 0) continue;
         t->count--;
         if(t->count == 0){
+            if((t->mode == TIMER_MODE_ONESHOT) && !q8_empty(t->q)){
+                t->count = t->interval;
+                return;
+            }
             q8_in(t->q, 1);
             t->count = t->interval;
         }
