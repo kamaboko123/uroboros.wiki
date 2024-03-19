@@ -9,6 +9,11 @@ PC/AT互換機には、8253/8254と呼ばれるチップが搭載されており
 (8253と8254は同様の機能を持つチップですが、後者は前者の改良版です。)  
 PITの設定により、指定した時間ごとに割り込みを発生させることができます。  
 (割り込みについては、PICの設定も必要となるので、[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページも参照してください。)
+  
+参考  
+[8253データシート](https://www.cpcwiki.eu/imgs/e/e3/8253.pdf)
+[Programmable Interval Timer - OSDev Wiki](https://wiki.osdev.org/Programmable_Interval_Timer)
+
 
 ### PITの動作
 PITには発振回路が搭載されており、8253/9254の周波数はおよそ1.93MHzです。  
