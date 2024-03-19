@@ -164,12 +164,8 @@ init_pit(11932);
 これは、信号の変化(エッジ)をトリガ(動作を開始する)条件とするものです。  
 上述の通り、mode2ではPITでタイマが作動するときに、信号がHIからLOに変化します。  
 PITの出力はPICのIRピン(通常はIRQ0)と接続されているので、PICはこのHIからLOに変化したエッジを検出し、割り込み動作を開始します。  
-割り込み後の動作、割り込みハンドラについては、[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページを参照してください。  
-  
-PITからの割り込みがあると、割り込みハンドラでは後述するソフトウェア上でのタイマを動作させるための処理を呼び出します。  
-このとき、タスクスイッチ用のタイマが作動すると、タスクスイッチの処理に移ります。  
-PITの割り込みは、マルチタスク処理でCPUの計算資源を時分割するためのタスク切り替えの契機に利用されます。  
-(タスクスイッチについては、[Multi Task](https://github.com/kamaboko123/uroboros/wiki/Multi-Task)のページを参照してください。)
+割り込み後の動作、割り込みハンドラの詳細については、[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページを参照してください。  
+
 ```
 void int_handler(IntrFrame iframe){
     if(iframe.intrnum == PIC_INTR_VEC_BASE + PIC_IRQ0){
@@ -188,6 +184,10 @@ void int_handler(IntrFrame iframe){
     //省略
 }
 ```
+PITからの割り込みがあると、割り込みハンドラでは後述するソフトウェア上でのタイマを動作させるための処理を呼び出します。  
+このとき、タスクスイッチ用のタイマが作動すると、タスクスイッチの処理に移ります。  
+PITの割り込みは、マルチタスク処理でCPUの計算資源を時分割するためのタスク切り替えの契機に利用されます。  
+(タスクスイッチについては、[Multi Task](https://github.com/kamaboko123/uroboros/wiki/Multi-Task)のページを参照してください。)
 
 ## タイマの実装と利用例
 ### 概要
