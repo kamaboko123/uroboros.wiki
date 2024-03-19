@@ -167,6 +167,27 @@ PITの出力はPICのIRピン(通常はIRQ0)と接続されているので、PIC
 割り込み後の動作、割り込みハンドラについては、[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページを参照してください。  
   
 PITからの割り込みがあると、割り込みハンドラでは後述するソフトウェア上でのタイマを動作させるための処理を呼び出します。  
+このとき、タスクスイッチ用のタイマが作動すると、タスクスイッチの処理に移ります。  
+PITの割り込みは、マルチタスク処理でCPUの計算資源を時分割するためのタスク切り替えの契機に利用されます。  
+(タスクスイッチについては、[Multi Task](https://github.com/kamaboko123/uroboros/wiki/Multi-Task)のページを参照してください。)
+```
+void int_handler(IntrFrame iframe){
+    if(iframe.intrnum == PIC_INTR_VEC_BASE + PIC_IRQ0){
+        // timer
+        tick_timer();
+        //先にEOIを送っておく
+        //スケジューラを呼ぶとコンテキストスイッチが起こってしまうため
+        pic_eoi(PIC_IRQ0);
+
+        //タスクスイッチ用のタイマが発火したらスケジューラを呼び出してタスクを切り変える
+        if(!q8_empty(SYSQ->task_timer)){
+            q8_de(SYSQ->task_timer);
+            sched_handler();
+        }
+    }
+    //省略
+}
+```
 
 ## タイマの実装と利用例
 ### 概要
