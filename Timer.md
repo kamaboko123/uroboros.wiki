@@ -11,7 +11,7 @@ PITの設定により、指定した時間ごとに割り込みを発生させ�
 (割り込みについては、PICの設定も必要となるので、[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページも参照してください。)
   
 参考  
-[8253データシート](https://www.cpcwiki.eu/imgs/e/e3/8253.pdf)
+[8253データシート](https://www.cpcwiki.eu/imgs/e/e3/8253.pdf)  
 [Programmable Interval Timer - OSDev Wiki](https://wiki.osdev.org/Programmable_Interval_Timer)
 
 
