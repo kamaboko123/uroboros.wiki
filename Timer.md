@@ -309,7 +309,7 @@ void free_timer(TIMER *t){
 
 ```
 
-#### 割り込みによるカウントアップ
+#### 割り込みによるカウントダウン
 ```
 void tick_timer(){
     for(TIMER *t = timerctl->t; t != NULL; t = t->next){
