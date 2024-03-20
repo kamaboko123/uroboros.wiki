@@ -393,8 +393,64 @@ init_timer();
 
 //タスクスイッチタイマ用のFIFOを確保する
 SYSQ->task_timer = q8_make(256, 0);
-//タスクスイッチタイマ用のタイマの割り当て
+//タスクスイッチタイマ用のタイマの割り当て(interval=1, タイマ割り込みのたびに毎回作動する)
 alloc_timer(SYSQ->task_timer, 1, TIMER_MODE_ONESHOT);
 ```
 ##### 割り込みハンドラ
+割り込み時の動作や、スタック、ハンドラの詳細などは[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページを参照してください。  
+  
+PITからの割り込み時に呼び出されるハンドラは以下のようなものです。  
+```
+global int20_handler
+int20_handler:
+    push 0
+    push 0x20
+    push ds
+    push es
+    push fs
+    push gs
+    pusha
+    jmp all_interrupt
+
+global all_interrupt
+global all_interrupt_ret
+all_interrupt:
+    call int_handler
+all_interrupt_ret:
+    popa
+    pop gs
+    pop fs
+    pop es
+    pop ds
+    add esp, 8
+    iret
+```
+
+スタックを揃えたあとに、`int_handler`を呼び出します。  
+IRQ0(PIT)からの割り込みは、タイマのカウントを進める処理(`tick_timer`)を呼び出します。  
+そして、タスクスイッチ用のタイマが作動する(FIFOにデータが入る)と、FIFOからデータを取り出して、`sched_handler`を呼び出します。  
+```
+void int_handler(IntrFrame iframe){
+    if(iframe.intrnum == PIC_INTR_VEC_BASE + PIC_IRQ0){
+        // timer
+        tick_timer();
+        //先にEOIを送っておく
+        //スケジューラを呼ぶとコンテキストスイッチが起こってしまうため
+        pic_eoi(PIC_IRQ0);
+        
+        //タスクスイッチ用のタイマが発火したらスケジューラを呼び出してタスクを切り変える
+        if(!q8_empty(SYSQ->task_timer)){
+            q8_de(SYSQ->task_timer);
+            sched_handler();
+        }
+    }
+
+    //省略
+}
+```
+
+`sched_handler`はタスクスケジューラで、呼び出されると現在のタスクを中断して、次のタスクへの切り替えが行われます。  
+(`sched_handler`の詳細は、[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)を参照してください)  
+そして、切り替え先のタスクの実行中に再びPITからの割り込みが入ることで、タイマのカウントが更新されてタイマが作動し、再びsched_handlerが呼び出されることでまたタスク切り替えが行われます。  
+これを繰り返すことで、マルチタスクが実現されています。  
 
