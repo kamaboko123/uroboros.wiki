@@ -245,6 +245,7 @@ typedef struct TIMERCTL{
 TIMER構造体は、タイマごとに作られます。  
 前述の通り双方向リストとするため、前方と後方へのポインタを持ちます。  
 Queue8のポインタは、タイマが作動した際にその旨を通知するためのFIFO(キュー)です。  
+FIFOについては、[FIFO(Queue)](https://github.com/kamaboko123/uroboros/wiki/FIFO(Queue))のページを参照してください。  
 intervalは、タイマが作動する間隔です。  
 countは、このタイマ用のカウンタです。intervalの値で初期化され、割り込みが入るたびにデクリメントされて、0になると作動とみなされintevalの値に戻ります。  
   
@@ -396,6 +397,19 @@ SYSQ->task_timer = q8_make(256, 0);
 //タスクスイッチタイマ用のタイマの割り当て(interval=1, タイマ割り込みのたびに毎回作動する)
 alloc_timer(SYSQ->task_timer, 1, TIMER_MODE_ONESHOT);
 ```
+
+SYSQはカーネル内で共通的に使われるFIFOがまとめられている以下のような構造体です。  
+グローバル変数でカーネルのコードのあちこちで利用されます。  
+```
+typedef struct SystemQueue{
+    //コンソール(Serial port)
+    Queue8 *com1_in;
+    Queue8 *com1_out;
+    //タスクスイッチ用タイマ
+    Queue8 *task_timer;
+} SystemQueue;
+```
+
 ##### 割り込みハンドラ
 割り込み時の動作や、スタック、ハンドラの詳細などは[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページを参照してください。  
   
