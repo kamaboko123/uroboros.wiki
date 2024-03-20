@@ -338,7 +338,8 @@ void pic_eoi(uint8_t irq){
 [8259 Programmable Interrupt Controller](https://www.thesatya.com/8259.html#ocw1)  
 [０から作るOS開発　割り込みその２　PICとIRQ](http://softwaretechnique.web.fc2.com/OS_Development/kernel_development03.html)  
 [パソコンのレガシィI/O活用大全](https://www.cqpub.co.jp/column/books/2001a/34331pc_legacy/default.htm)  
-[Interrupts](https://ece-research.unm.edu/jimp/310/slides/8086_interrupts.html) [University of Maryland, Baltimore County (UMBC)のSystems Design and Programming 講義資料](https://ece-research.unm.edu/jimp/310/)
+[Interrupts](https://ece-research.unm.edu/jimp/310/slides/8086_interrupts.html)  
+  ([University of Maryland, Baltimore County (UMBC)のSystems Design and Programming 講義資料](https://ece-research.unm.edu/jimp/310/))
 
 ## IDT
 IDTには割り込み時のハンドラを管理しているテーブルです。   
