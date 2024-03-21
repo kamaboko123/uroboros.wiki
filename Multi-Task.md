@@ -1,4 +1,4 @@
-カーネルタスクのコンテキストスイッチ
+ユーザーランドで動作するプロセスはまだ実装されていないので、カーネルのマルチタスクについて記載します。  
 
 ## コンテキストスイッチ
 マルチタスクOSでは、複数のタスク(プログラム)を並列に処理するため、タスクの切り替えを行う必要があります。  
@@ -10,22 +10,123 @@
 前述の通り、各タスクは実行中にいくつかのデータを持ちます。  
 タスクのプロ具タム自身が意識しているものは、プログラムポインタ、汎用レジスタ、スタック領域、ヒープ領域などです。  
 これ以外にもOSはセグメントレジスタなどを管理しています。  
-これらのタスク固有の情報をまとめて「コンテキスト」と呼ぶことにします。  
+これらのタスク固有の情報をまとめて「コンテキスト」と呼びます。  
 タスクの切替時には、現在実行中のタスクのコンテキストをどこかに保存しておけば、タスクを中断することができます。  
 次に再びそのタスクを実行する際には、保存しておいたコンテキストを戻せば良いわけです。  
 これを複数のタスクで行うことで、マルチタスクが実現できます。  
 
-#### タスクのメモリ領域
+#### タイマ割り込みによるタスク切り替えの入口
+タスク切換えの始まりはタイマ割り込みです。  
+割り込み発生時には、スタックは下記のようになっています。  
+```
+WIP
+```
+ここから、`int_handler`が呼ばれるとスタックは以下のようになります。
+```
+WIP
+```
+
+`int_handler`内では、タイマを処理を進めて、タスクスイッチに使用するタイマが作動すると、スケジューラが呼び出されます。  
+
+#### スケジューラ
+スケジューラは、次に実行するタスクを決定し、実際にタスクの切り替えを行います。  
+uroborosではタスクの管理のために以下のような構造体を使用しています。  
+```
+typedef struct Process{
+    IntrFrame *iframe;
+    Context *context;
+    uint8_t *stack;
+    ProcessStatus status;
+    V_MEMMAN *memman;
+    char name[PROCESS_NAME_LENGTH];
+} Process;
+```
+Uroborosではタスクを「プロセス」で管理しています。  
+LinuxなどのOSでも、OSが管理するプログラムの実行単位としてプロセスという名前が使用されます。  
+OSなどによってこれらの言葉の定義は異なると思いますが、Uroborosでは以下のように区別しています。  
+タスク: 実行される処理・プログラムそのもの  
+プロセス：OSによって管理されるタスクの単位。プログラムだけでなく管理情報も含む。  
+とはいえ、プロセス=タスクと理解しても、あまり支障はありません。  
+上記はプロセスを管理するための構造体であり、ここにはプロセスの状態や、そのプロセスが使用しているメモリに関する情報が入っています。  
+現在はカーネルとして動作するタスクしかないので、ページテーブルは管理していませんが、将来的にユーザーランドが追加されるとここでページテーブルも追加されるはずです。  
+ProcessStatusはプロセスの状態を示すEnumです。
+```
+typedef enum ProcessStatus{
+    NOALLOC,    // 未割り当て
+    INIT,       // 割当済み
+    RUNNABLE,   // 実行可能
+    RUNNING,    // 実行中
+    NOSCHED,    // スケジューラによりスケジュールされない
+    EXIT        // 終了(破棄可能)
+} ProcessStatus;
+```
+
+`IntrFrame`は割り込みにより作られるスタック上のデータを表す構造体です。  
+詳しくは後述しますが、切り替え先としてプロセスが選ばれて、実行状態に戻る際に使用されます。  
+
+```
+typedef struct IntrFrame{
+    //low address(stack top)
+    
+    //pushed by pusha in int_handler
+    uint32_t edi;
+    uint32_t esi;
+    uint32_t ebp;
+    uint32_t org_esp; //original esp
+    uint32_t ebx;
+    uint32_t edx;
+    uint32_t ecx;
+    uint32_t eax;
+
+    //pushed by int_handler
+    uint16_t gs;
+    uint16_t padding1;
+    uint16_t fs;
+    uint16_t padding2;
+    uint16_t es;
+    uint16_t padding3;
+    uint16_t ds;
+    uint16_t padding4;
+    uint32_t intrnum;
+    
+    //pushed by hardware when interrupt
+    //these data are used for return from interrupt handler
+
+    uint32_t error; //一部の割り込み時にはerror codeがpushされる
+    uint32_t eip; // return address is used by iret
+    uint16_t cs;  // return code segment is used by iret
+    uint16_t padding5;
+    uint32_t eflags; //store flags register
+
+    //these data are pushed if interrupt occred when user mode
+    uint32_t esp;
+    uint16_t ss;
+    uint16_t padding6;
+} IntrFrame;
+```
+
+`Context`は文字通りコンテキストを保存しておくための構造体です。  
+これも後述しますが、コンテキストスイッチの際に、コンテキストを保存するために使用されます。  
+(正確にはコンテキストはプロセスのスタック上に生成され、Process構造体のcontextはそのスタック上のコンテキストの位置を記録するために使用されます)
+```
+typedef struct Context{
+    //low address(stack top)
+    //eaxやebxはここでは保持不要
+    //context_switchが呼ばれる際に（必要であれば）スタックに保存されている
+    uint32_t edi;
+    uint32_t esi;
+    uint32_t ebx;
+    uint32_t ebp;
+    uint32_t eip;
+} Context;
+```
+  
+
+スケジューラは、本来は優先度に応じて、割り当て頻度を変えるなどすべきですが、現段階では単純にタスク一覧の配列上に並んでいる実行可能な次のタスクに切り替えています。  
+
 
 #### コンテキストスイッチ
-
-#### 割り込み時のスタック
-
-
-### 具体的な実装
-#### タイマ割り込みによるタスク切り替えの始まり
-```
-```
+コンテキストを切り替えることをコンテキストスイッチと呼びます。  
 
 
 ## スケジューラ
