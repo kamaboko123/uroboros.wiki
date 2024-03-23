@@ -181,9 +181,9 @@ Uroborosではハードウェアタスクスイッチは採用せず、ソフト
 
 #### タイマ割り込みによるタスク切り替えの入口
 タスク切換えの始まりはタイマ割り込みです。  
-割り込みについての詳細は、Interruptのページを参照してください。  
+割り込みについての詳細は、[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページを参照してください。  
   
-割り込み発生時には、スタックは下記のようになっています。  
+ある処理(タスク)が実装されているときに割り込み発生すると、スタックは下記のようになっています。  
 割り込み前発生前にはタスクが実行されており、タスクのスタックの上に割り込みによるデータが積まれていきます。  
 ![image](https://github.com/kamaboko123/uroboros/assets/6112062/9df7190d-a66e-4369-9eaa-32b2cb1e6fe6)
   
@@ -213,7 +213,8 @@ all_interrupt_ret:
     add esp, 8
     iret
 ```
-![image](https://github.com/kamaboko123/uroboros/assets/6112062/27b461cb-b645-4f49-892a-02853719c577)
+![image](https://github.com/kamaboko123/uroboros/assets/6112062/06f57d22-31a3-4874-a287-10e4762e71d2)
+
 ```
 typedef struct IntrFrame{
     //low address(stack top)
