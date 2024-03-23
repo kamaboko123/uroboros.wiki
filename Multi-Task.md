@@ -155,7 +155,46 @@ WIP
 WIP
 ```
 
-`int_handler`内では、タイマを処理を進めて、タスクスイッチに使用するタイマが作動すると、スケジューラが呼び出されます。  
+`int_handler`内では、タイマを処理を進めて、タスクスイッチに使用するタイマが作動すると、`context_switch`が呼ばれます。  
+
+#### コンテキストスイッチ
+`context_switch`は、その名の通りコンテキストスイッチを行う関数です。  
+第一引数では、古い(現在実行中のタスク)コンテキストのポインタポインタを受け取ります。  
+ここには、現在実行中のタスクの`Process`構造体に含まれるContextへのポインタのポインタを渡します。  
+なぜ、ポインタポインタなのかというと、`Process`構造体に含まれるContextへのポインタを変更する必要があるからです。  
+単純にポインタを渡してしまうと、そこに入っているのはあくまでもContextのポインタ(メモリアドレス)です。  
+このポインタが指している先を変更するためには、そのメンバの中身ではなく、このメンバのポインタが必要になります。  
+
+第二引数には、切り替え先のProcess構造体に含まれるContextへのポインタはを渡します。  
+こちらは、参照先を変更する必要はないので、単純にContextへのメモリアドレス(ポインタ)を渡せばOKです。  
+
+```
+;void context_switch(Context **old_context, Context *new_context)
+global context_switch
+context_switch:
+    mov eax, [esp + 4] ;old
+    mov edx, [esp + 8] ;new
+    
+    ;struct Context
+    push ebp
+    push ebx
+    push esi
+    push edi
+
+    ;switch task
+    ;save old context
+    mov [eax], esp
+    ;restore new context
+    mov esp, edx
+    
+    pop edi
+    pop esi
+    pop ebx
+    pop ebp
+
+    ret
+```
+
 
 #### スケジューラ
 スケジューラは、次に実行するタスクを決定し、実際にタスクの切り替えを行います。  
@@ -163,9 +202,6 @@ WIP
 
 スケジューラは、本来は優先度に応じて、割り当て頻度を変えるなどすべきですが、現段階では単純にタスク一覧の配列上に並んでいる実行可能な次のタスクに切り替えています。  
 
-
-#### コンテキストスイッチ
-コンテキストを切り替えることをコンテキストスイッチと呼びます。  
 
 
 ## スケジューラ
