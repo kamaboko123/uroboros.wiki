@@ -171,7 +171,6 @@ Uroborosではハードウェアタスクスイッチは採用せず、ソフト
 ![image](https://github.com/kamaboko123/uroboros/assets/6112062/9df7190d-a66e-4369-9eaa-32b2cb1e6fe6)
   
 各割り込みハンドラ内でいくつかのデータがスタックに積まれ、IntrFrameが出来上がります。  
-![image](https://github.com/kamaboko123/uroboros/assets/6112062/27b461cb-b645-4f49-892a-02853719c577)
 ```
 global int20_handler
 int20_handler:
@@ -197,7 +196,8 @@ all_interrupt_ret:
     add esp, 8
     iret
 ```
-
+![image](https://github.com/kamaboko123/uroboros/assets/6112062/27b461cb-b645-4f49-892a-02853719c577)
+  
 
 ここから、`int_handler` 呼ばれます。  
 `int_handler`内では、タイマを処理を進めて、タスクスイッチに使用するタイマが作動すると、`sched_handler`が呼ばれます。  
