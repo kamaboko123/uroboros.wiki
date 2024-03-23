@@ -164,34 +164,50 @@ Uroborosではハードウェアタスクスイッチは採用せず、ソフト
 
 #### タイマ割り込みによるタスク切り替えの入口
 タスク切換えの始まりはタイマ割り込みです。  
+割り込みについての詳細は、Interruptのページを参照してください。  
+  
 割り込み発生時には、スタックは下記のようになっています。  
-```
-|             | ↑ Top of stack(lower address)
-|             |
-|             |
-+-------------+
-|error_code(*)| <- esp after interrupt
-+-------------+
-|  eip        |
-+-------------+
-|  cs         |
-+-------------+
-|  eflags     |
-+-------------+
-|  esp (*)    |
-+-------------+
-|  ss  (*)    |
-+-------------+
-|             |  <- esp before interrupt
-|             |
-|             | ↓ Bottom of stack(higher address)
-```
-ここから、`int_handler`が呼ばれるとスタックは以下のようになります。
+割り込み前発生前にはタスクが実行されており、タスクのスタックの上に割り込みによるデータが積まれていきます。  
+![image](https://github.com/kamaboko123/uroboros/assets/6112062/9df7190d-a66e-4369-9eaa-32b2cb1e6fe6)
+  
+各割り込みハンドラ内でいくつかのデータがスタックに積まれ、IntrFrameが出来上がります。  
+![image](https://github.com/kamaboko123/uroboros/assets/6112062/27b461cb-b645-4f49-892a-02853719c577)
 
-```
-```
+ここから、`int_handler` 呼ばれるとスタックは以下のようになります。  
+![image](https://github.com/kamaboko123/uroboros/assets/6112062/f4e8e43c-9450-48e4-8a3d-11e60fdf9c8a)
 
-`int_handler`内では、タイマを処理を進めて、タスクスイッチに使用するタイマが作動すると、`context_switch`が呼ばれます。  
+`int_handler`内では、タイマを処理を進めて、タスクスイッチに使用するタイマが作動すると、`sched_handler`が呼ばれます。  
+```
+void int_handler(IntrFrame iframe){
+    if(iframe.intrnum == PIC_INTR_VEC_BASE + PIC_IRQ0){
+        // timer
+        tick_timer();
+        //先にEOIを送っておく
+        //スケジューラを呼ぶとコンテキストスイッチが起こってしまうため
+        pic_eoi(PIC_IRQ0);
+        
+        //タスクスイッチ用のタイマが発火したらスケジューラを呼び出してタスクを切り変える
+        if(!q8_empty(SYSQ->task_timer)){
+            q8_de(SYSQ->task_timer);
+            sched_handler();
+        }
+    }
+    // 省略
+}
+```
+  
+`sched_handler`では、現在実行中のプロセスの状態を変更(実行状態から実行可能状態に)し、`context_switch`を呼んでスケジューラにタスクを切り替えます。  
+```
+void sched_handler(void){
+    //現在動作中のタスクの状態を変更(このあと別のタスクに切り替えるので、RUNNABLEに)
+    CPU->proc->status = RUNNABLE;
+    //スケジューラにコンテキストスイッチ
+    //スケジューラが次のタスクを決定して切り替える
+    context_switch(&CPU->proc->context, CPU->sched.sched_proc->context);
+}
+```
+![image](https://github.com/kamaboko123/uroboros/assets/6112062/3d0d2313-7ca3-4823-883f-fb7365e51aae)
+
 
 #### コンテキストスイッチ
 `context_switch`は、その名の通りコンテキストスイッチを行う関数です。  
