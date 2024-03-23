@@ -232,7 +232,7 @@ void sched_handler(void){
 ```
 
 ここまでで、スタックは以下のようになっています。  
-![image](https://github.com/kamaboko123/uroboros/assets/6112062/39b9e6f7-56a7-40d7-8675-728f7f47f64f)
+![image](https://github.com/kamaboko123/uroboros/assets/6112062/8e2ca529-cb0e-40d4-8b52-bf46ca97a4ee)
 
 
 #### コンテキストスイッチ
