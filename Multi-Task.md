@@ -172,10 +172,34 @@ Uroborosではハードウェアタスクスイッチは採用せず、ソフト
   
 各割り込みハンドラ内でいくつかのデータがスタックに積まれ、IntrFrameが出来上がります。  
 ![image](https://github.com/kamaboko123/uroboros/assets/6112062/27b461cb-b645-4f49-892a-02853719c577)
+```
+global int20_handler
+int20_handler:
+    push 0
+    push 0x20
+    push ds
+    push es
+    push fs
+    push gs
+    pusha
+    jmp all_interrupt
 
-ここから、`int_handler` 呼ばれるとスタックは以下のようになります。  
-![image](https://github.com/kamaboko123/uroboros/assets/6112062/f4e8e43c-9450-48e4-8a3d-11e60fdf9c8a)
+global all_interrupt
+global all_interrupt_ret
+all_interrupt:
+    call int_handler
+all_interrupt_ret:
+    popa
+    pop gs
+    pop fs
+    pop es
+    pop ds
+    add esp, 8
+    iret
+```
 
+
+ここから、`int_handler` 呼ばれます。  
 `int_handler`内では、タイマを処理を進めて、タスクスイッチに使用するタイマが作動すると、`sched_handler`が呼ばれます。  
 ```
 void int_handler(IntrFrame iframe){
@@ -206,7 +230,9 @@ void sched_handler(void){
     context_switch(&CPU->proc->context, CPU->sched.sched_proc->context);
 }
 ```
-![image](https://github.com/kamaboko123/uroboros/assets/6112062/3d0d2313-7ca3-4823-883f-fb7365e51aae)
+
+ここまでで、スタックは以下のようになっています。  
+![image](https://github.com/kamaboko123/uroboros/assets/6112062/39b9e6f7-56a7-40d7-8675-728f7f47f64f)
 
 
 #### コンテキストスイッチ
