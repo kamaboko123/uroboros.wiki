@@ -2,6 +2,11 @@
   
 Uroborosのマルチタスク実装はxv6のコンテキストスイッチを参考(というかほぼそのまま)にしています。  
 xv6のコンテキストスイッチについてはインターネット上にたくさんの参考情報があるので、このページで分かりにくいところは、xv6のコンテキストスイッチについても調べてみると良いでしょう。  
+  
+このページを理解するには、事前に以下のページを読んでおくことをお勧めします。  
+- [Memory Allocation](https://github.com/kamaboko123/uroboros/wiki/Memory-Allocation)
+- [Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)
+- [Timer](https://github.com/kamaboko123/uroboros/wiki/Timer)
 
 
 ## タスク管理
