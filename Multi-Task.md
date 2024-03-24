@@ -298,6 +298,7 @@ void sched_handler(void){
 #### スケジューラ
 スケジューラは、次に実行するタスクを決定し、実際にタスクの切り替えを行います。  
 Uroborosにおけるスケジューラは、`sched`という関数で、以下のように単純なループで次の実行可能なプロセスにコンテキストスイッチを行うものです。  
+
 ```
 void sched(void){
     Process *proc = NULL;
@@ -321,17 +322,19 @@ void sched(void){
     }
 }
 ```
+
 スケジューラは、本来は優先度に応じて、割り当て頻度を変えるなどすべきですが、現段階では単純にタスク一覧の配列上に並んでいる実行可能な次のタスクに切り替えています。  
 
 #### コンテキストスイッチ
 `context_switch`は、その名の通りコンテキストスイッチを行う関数です。  
-`context_switch`が行うのは、古いコンテキストの保存と、新しいコンテキストへの切り替えです。  
-  
+タスクスイッチにおいて最も重要な関数です。  
+タスクスイッチの際には、この関数が呼ばれて、現在実行中のタスクのコンテキストを保存し、次に実行するタスクのコンテキストを復元します。  
+
 古いコンテキストの保存とは、現在実行中のタスクの状態(コンテキスト)を、Process構造体に記録することです。  
 Porcess構造体のcontextは、Context型の変数ポインタであり、これはスタックに積まれているコンテキストへのポインタです。  
 (保存するべきコンテキストはいくつかのレジスタの値であり、`context_switch`内でスタックに保存されます)  
   
-新しいコンテキストへの切り替えとは、切り替え先のタスク(Process構造体)のcontextから、レジスタに値を書き戻すことです。  
+次に実行するコンテキストの復元とは、切り替え先のタスク(Process構造体)のcontextから、レジスタに値を書き戻すことです。  
   
 第一引数では、古い(現在実行中のタスク)コンテキストのポインタポインタを受け取ります。  
 ここには、現在実行中のタスクの`Process`構造体に含まれるContextへのポインタのポインタを渡します。  
@@ -375,13 +378,23 @@ Uroborosが使用している呼び出し規約cdeclでは、eaxとecxとedxは�
 なので、ここではこの関数内で自由に利用できるeaxとedxを使用しています。  
 eaxには、第一引数=切り替え前コンテキストを保持しているProcess構造体のメンバへのポインタが入ります。(&Process->context)  
 edxには、第二引数=切り替え先コンテキストを保持しているProcess構造体のメンバの値が入ります。(Process->context)
+![contex_switch1](https://github.com/kamaboko123/uroboros/wiki/img/context_switch1.png)
   
-次にいくつのかのレジスタをスタック上に保存します。  
+
+次にいくつのかのレジスタをスタック上に保存します。
 ここで保存されるレジスタは、前述のcdeclの呼び出し規約で、呼び出し先の関数で破壊が許されていないレジスタ郡です。(破壊した場合は戻してから元の関数に戻る必要がある) 
 保存していない、eax, ecx, edxは破壊された状態で呼び出し元(`int_handler`)に戻ったとしても問題ありません。  
 ここでレジスタ郡の保存よりスタック上に作られるデータがContext構造体になり、`context_swicth`により切り替えが行われるコンテキストとは、まさにこれです。  
+![contex_switch2](https://github.com/kamaboko123/uroboros/wiki/img/context_switch2.png)
   
+次に、古いコンテキストを保存します。
+![contex_switch3](https://github.com/kamaboko123/uroboros/wiki/img/context_switch3.png)
 
+そして、新しいコンテキストを復元します。
+![contex_switch4](https://github.com/kamaboko123/uroboros/wiki/img/context_switch4.png)
+
+ret前の状態は以下のようになります。
+![contex_switch5](https://github.com/kamaboko123/uroboros/wiki/img/context_switch5.png)
 
 
 
