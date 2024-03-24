@@ -371,6 +371,10 @@ context_switch:
 
     ret
 ```
+
+実行前の状態は以下のようになります。
+[![contex_switch1](https://github.com/kamaboko123/uroboros/wiki/img/context_switch1.png)](https://github.com/kamaboko123/uroboros/wiki/img/context_switch1.png)
+  
 まず引数の値を取得してレジスタに保存します。  
 ここでは、eaxとedxを使用していますが、これは意図的です。  
 Uroborosが使用している呼び出し規約cdeclでは、eaxとecxとedxは呼び出し先の関数で破壊しても良いことになっています。  
@@ -378,23 +382,22 @@ Uroborosが使用している呼び出し規約cdeclでは、eaxとecxとedxは�
 なので、ここではこの関数内で自由に利用できるeaxとedxを使用しています。  
 eaxには、第一引数=切り替え前コンテキストを保持しているProcess構造体のメンバへのポインタが入ります。(&Process->context)  
 edxには、第二引数=切り替え先コンテキストを保持しているProcess構造体のメンバの値が入ります。(Process->context)
-![contex_switch1](https://github.com/kamaboko123/uroboros/wiki/img/context_switch1.png)
-  
+[![contex_switch2](https://github.com/kamaboko123/uroboros/wiki/img/context_switch2.png)](https://github.com/kamaboko123/uroboros/wiki/img/context_switch2.png)
 
 次にいくつのかのレジスタをスタック上に保存します。
 ここで保存されるレジスタは、前述のcdeclの呼び出し規約で、呼び出し先の関数で破壊が許されていないレジスタ郡です。(破壊した場合は戻してから元の関数に戻る必要がある) 
 保存していない、eax, ecx, edxは破壊された状態で呼び出し元(`int_handler`)に戻ったとしても問題ありません。  
 ここでレジスタ郡の保存よりスタック上に作られるデータがContext構造体になり、`context_swicth`により切り替えが行われるコンテキストとは、まさにこれです。  
-![contex_switch2](https://github.com/kamaboko123/uroboros/wiki/img/context_switch2.png)
-  
 次に、古いコンテキストを保存します。
-![contex_switch3](https://github.com/kamaboko123/uroboros/wiki/img/context_switch3.png)
+
+[![contex_switch3](https://github.com/kamaboko123/uroboros/wiki/img/context_switch3.png)](https://github.com/kamaboko123/uroboros/wiki/img/context_switch3.png)
+
 
 そして、新しいコンテキストを復元します。
-![contex_switch4](https://github.com/kamaboko123/uroboros/wiki/img/context_switch4.png)
+[![contex_switch4](https://github.com/kamaboko123/uroboros/wiki/img/context_switch4.png)](https://github.com/kamaboko123/uroboros/wiki/img/context_switch4.png)
 
 ret前の状態は以下のようになります。
-![contex_switch5](https://github.com/kamaboko123/uroboros/wiki/img/context_switch5.png)
+[![contex_switch5](https://github.com/kamaboko123/uroboros/wiki/img/context_switch5.png)](https://github.com/kamaboko123/uroboros/wiki/img/context_switch5.png)
 
 
 
