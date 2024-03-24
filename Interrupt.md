@@ -62,7 +62,7 @@ CPUはPICによる割り込み要求があると、ハードウェア割り込�
 ### 8259 PICの構造と動作の概要
 #### 8259の構造
 8259Aのデータシートより
-![8259_block_diagram](https://github.com/kamaboko123/uroboros/assets/6112062/a90f6714-2a3f-4cb3-ae8f-2a5aaf94736a)
+![8259_block_diagram](https://github.com/kamaboko123/uroboros/wiki/img/8259_block_diagram.png)
 
 #### 8259のカスケード接続
 x86では8259はCASピンを通してカスケード接続されています。  

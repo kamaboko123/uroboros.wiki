@@ -176,7 +176,8 @@ Uroborosではハードウェアタスクスイッチは採用せず、ソフト
 ここで、2回目のコンテキストスイッチが発生します。  
   
 そして、切り替え先のタスクも実行中にタイマ割り込みが入ると、スケジューラにタスクが切り替わって～を繰り返し、次々に処理するタスクが切り替わってマルチタスクが実現されます。  
-![image](https://github.com/kamaboko123/uroboros/assets/6112062/369b8090-bbf5-47bb-8fa7-dc17d09fbf9f)
+![context_switch_overview](https://github.com/kamaboko123/uroboros/wiki/img/context_switch_overview.png)
+
   
 タスク実行中にタイマ割り込みが発生したところから、実際に次のタスクへ切り替えが行われるまでを順番に追っていきましょう。
 
@@ -186,7 +187,7 @@ Uroborosではハードウェアタスクスイッチは採用せず、ソフト
   
 ある処理(タスク)が実装されているときに割り込み発生すると、スタックは下記のようになっています。  
 割り込み前発生前にはタスクが実行されており、タスクのスタックの上に割り込みによるデータが積まれていきます。  
-![image](https://github.com/kamaboko123/uroboros/assets/6112062/9df7190d-a66e-4369-9eaa-32b2cb1e6fe6)
+![interrupt_stack1](https://github.com/kamaboko123/uroboros/wiki/img/interrupt_stack1.png)
   
 各割り込みハンドラ内でいくつかのデータがスタックに積まれ、IntrFrameが出来上がります。  
 ```
@@ -214,7 +215,7 @@ all_interrupt_ret:
     add esp, 8
     iret
 ```
-![image](https://github.com/kamaboko123/uroboros/assets/6112062/06f57d22-31a3-4874-a287-10e4762e71d2)
+![interrupt_stack2](https://github.com/kamaboko123/uroboros/wiki/img/interrupt_stack2.png)
 
 ```
 typedef struct IntrFrame{
@@ -290,8 +291,8 @@ void sched_handler(void){
 ```
 
 ここまでで、スタックは以下のようになっています。  
-![image](https://github.com/kamaboko123/uroboros/assets/6112062/8e2ca529-cb0e-40d4-8b52-bf46ca97a4ee)
-  
+![interrupt_stack3](https://github.com/kamaboko123/uroboros/wiki/img/interrupt_stack3.png)
+
 スケジューラもタスクとして管理されているため、スケジューラへコンテキストスイッチを行うわけですが、まずはスケジューラを見たほうが理解しやすいと思います。  
 
 #### スケジューラ
