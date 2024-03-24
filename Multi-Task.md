@@ -393,8 +393,9 @@ edxには、切り替え先タスクのコンテキストを保持しているPr
 ret前の状態は以下のようになります。
 [![contex_switch5](https://github.com/kamaboko123/uroboros/wiki/img/context_switch5.png)](https://github.com/kamaboko123/uroboros/wiki/img/context_switch5.png)
 
-ここからretを実行することで、`sched_handler`に戻ります。  
-そこから、`sched_handler` -> `int_handler` -> `int20_handler`(`all_interrupt_ret`) -> `iret` と呼び出し元に戻っていくと、割り込みハンドラから元のタスクに戻ります。  
+ここからretを実行することで、*切り替え先のタスクのスタックで*`sched_handler`に戻ります。  
+そこから、`sched_handler` -> `int_handler` -> `int20_handler`(`all_interrupt_ret`) -> `iret` と呼び出し元に戻っていくと、割り込みハンドラから切り替え先のタスクに戻ります。  
+この呼び出し元に戻る過程でスタック上に保存されている、レジスタの値などが復元されていき、割り込みハンドラのiretを呼ぶと、切り替え先のタスクの途中から実行が再開されます。  
 割り込みハンドラの復帰については、[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページを参照してください。  
   
 今回は例としてスケジューラへのコンテキストスイッチを説明しました。  
