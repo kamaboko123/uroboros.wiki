@@ -127,7 +127,7 @@ typedef struct Scheduler{
 これはシステム上に１つだけ作成されます。  
 `sched_proc`は、スケジューラプロセスへのポインタです。  
 Uroborosではスケジューラも１つのプロセスとして管理しており(扱いは少し特殊)、スケジューラのコンテキスト管理に使用されます。  
-`proc`は、管理対象のプロセス構造体の配列です。
+`proc`は、管理対象のProcess構造体の配列です。
 Uroborosでは、作成可能なプロセスの数は有限になっており、プロセス作成の要求があるとここの要素からプロセスを割り当てて、スケジューラによって管理されます。    
 
 ## タスク切換え
@@ -471,8 +471,269 @@ void sched(void){
 (なおスケジューラは割り込みを許可していません)
 
 
-## マルチタスクの初期化
-WIP
+## マルチタスクの初期化と新規プロセスの作成
 
-## 新規プロセス(タスク)の作成
-WIP
+### マルチタスクの初期化
+マルチタスク関連の構造体の初期化を行います。  
+各構造体については、このページ上部を参照してください。  
+`init_mtask`関数では、CPU構造体の初期化を行います。  
+CPU構造体は、各タスクの状態を管理するための構造体であり、プロセスの状態や、スケジューラの情報を保持しています。  
+  
+まずは、CPU構造体用にメモリを確保します。  
+そして、プロセスの状態を管理するための構造体であるProcess構造体の初期化を行います。  
+そのあと、`init_sched_proc`関数を呼び出して、スケジューラの初期化を行います。  
+
+```
+void init_mtask(void){
+    CPU = (Cpu*)kvmalloc(sizeof(Cpu));
+    for(int i = 0; i < PROCESS_COUNT; i++){
+        CPU->sched.proc[i].status = NOALLOC;
+    }
+
+    init_sched_proc();
+}
+```
+
+`init_sched_proc`関数は、スケジューラの初期化を行う関数です。  
+コンテキストスイッチで説明したように、スケジューラもプロセスとして管理されています。  
+まずは、`proc_alloc()`関数でスケジューラ用のProcess構造体を確保し、`ktask_init`関数でスケジューラの初期化を行います。  
+`proc_alloc()`関数と`ktask_init`関数については、後述します。  
+  
+ktask_init関数は、Process構造体の初期化を行う関数ですが、これは通常のタスクをプロセスとして初期化するための関数です。  
+スケジューラは、通常のタスクとは少し異なる初期値を保つ必要があるため、`ktask_init`関数により初期化されたPorcess構造体からいくつかの値を変更しています。  
+まず、スケジューラ実行中に割り込みが入るのを避けるため、eflagsのIF(割り込み許可フラグ)が立たないようにします。  
+この時点では、スケジューラはまだ実行されていないため、eflagsの他の値も0で問題ないので、とりあえず0にしています。  
+次に、スケジューラはスケジューラ自身によって選択されないようにするため、スケジューラの状態を`NOSCHED`に変更します。  
+`NOSCHED`は、スケジューラ自身が選ばれないようにするための特殊な状態です。(スケジューラの説明を参照)  
+  
+最後に、CPU構造体のsched_procメンバに、スケジューラのProcess構造体を設定します。  
+CPU構造体には、スケジューラタスクを管理するためのsched_procメンバがあるので、ここにスケジューラのProcess構造体を設定します。  
+
+```
+void init_sched_proc(){
+    Process *p;
+    p = proc_alloc();
+    ktask_init(p, "sched", (uint32_t)sched, 0);
+    //スケジューラ内で割り込みが入るのを避ける
+    p->iframe->eflags = 0;
+    //スケジューラはスケジューラ自身によって選択されないようにする
+    p->status = NOSCHED;
+    //CPU構造体でスケジューラのタスクを管理する
+    CPU->sched.sched_proc = p;
+}
+```
+
+### 新規プロセス(タスク)の作成
+
+#### Process構造体の確保
+新規プロセスを作成するためには、Process構造体を確保する必要があります。  
+Process構造体の確保は、`proc_alloc`関数によって行います。  
+  
+`proc_alloc`関数は、Scheduler構造体で管理されているProcess構造体の配列を走査し、未割り当てのProcess構造体を探します。  
+未割り当てのプロセスを発見すると、Process構造体の状態を`INIT`に変更し、そのProcess構造体へのポインタを返します。  
+`INIT`は、Process構造体は割り当てられたが、まだ実行可能状態になっていない状態を示します。  
+この状態のProcess構造体は、スケジューラによって次に実行するプロセスとしては選ばれません。  
+この関数のあとで、割り当てられたProcess構造体に対して、`ktask_init`関数を呼び出して、Process構造体の初期化を行うことで、実行可能状態(RUNNABLE)になります。  
+
+また、Process構造体の確保時には、割り込みが発生すると、Process構造体の状態が変更される可能性があるため、割り込みを禁止します。  
+最初に現在の割り込み許可状態を取得し、割り込みを禁止します。  
+Process構造体の確保が終わったら、割り込み許可状態を元に戻します。  
+
+```
+Process *proc_alloc(void){
+    bool iflag = load_int_flag();
+    io_cli();
+    Process *proc = NULL;
+    for(int i = 0; i < PROCESS_COUNT; i++){
+        proc = &CPU->sched.proc[i];
+        if(proc->status == NOALLOC){
+            proc->status = INIT;
+            break;
+        }
+    }
+    store_int_flag(iflag);
+    return proc;
+}
+```
+
+#### Process構造体の初期化
+Process構造体の初期化は、`ktask_init`関数によって行います。
+`ktask_init`関数は、Process構造体に名前やスタックの確保、割り込みフレームやコンテキストの初期化を行います。  
+  
+引数として、初期化するProcess構造体へのポインタ、タスク名、タスクの開始アドレス、引数のサイズ、タスクに渡す引数を渡します。  
+まず、Process構造体にタスク名を設定します。  
+  
+スタック領域の確保を行います。  
+このスタックは、最終的にこのタスクが利用するスタック領域になり、この関数の後続の処理では、タスクの開始に必要ないくつかのデータを設定していきます。  
+Process構造体のstackメンバに、確保したスタック領域のアドレスを設定します。  
+これはタスクの終了時に、確保したスタック領域を解放するために必要です。  
+  
+ここからはスタック上に必要なデータを設定していきます。  
+スタックポインタの計算用にspという変数を用意し、スタックのトップアドレスを管理します。  
+  
+タスクに渡す引数をスタックにコピーします。  
+引数は、この関数の引数として渡されたもので、可変長引数として渡されれます。  
+可変長引数の先頭アドレスを取得するために、｀arg_size`のアドレスを取得し、その次のアドレスを求めます。  
+そしてそのアドレスからarg_size分をスタックにコピーします。  
+関数呼び出しの際には、リターンアドレスがスタックに積まれる(ret命令が使用する)ため、その分の領域も確保しておきます。  
+(今のところ終了時のハンドラを用意できてないので、リターンアドレスは0にしています)  
+
+次に、割り込みフレームの初期化を行います。  
+割り込みフレームについては、[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページを参照してください。  
+割り込みフレームは、割り込みから復帰する際のレジスタの初期値を設定します。  
+コンテキストスイッチで説明したように、コンテキストスイッチから復帰する際には、割り込みフレームに設定された値により、割り込みハンドラから復帰します。  
+プロセスは初期状態では、割り込みを受けたわけではありませんが、コンテキストスイッチ(とそこから戻る`割り込みハンドラ`)から復帰できるように、あたかも割り込みがあったかのように割り込みフレームを設定します。  
+この割り込みフレームは、コンテキストスイッチにより、スタック上に保存されるため、スタック上に割り込みフレーム分の領域を確保して設定していきます。  
+なお、この関数はカーネルタスクの初期化用なので、ユーザーランド割り込みの際にpushされるssとespはスタック上に積まないようにしています。  
+(その分確保する領域を縮小しています)  
+  
+gs,fs,es,dsはカーネルのデータセグメントのセグメントセレクタを設定します。  
+csはカーネルのコードセグメントのセグメントセレクタを設定します。  
+eflagsは割り込みを有効にするため、IFビットを立てています。  
+eipは、このプロセスの開始アドレスを設定します。(この関数の引数として渡されたタスクの開始アドレス)  
+ebpは、このタスクの初期のスタックの底を設定します。  
+基本的にタスクの開始アドレスとして、関数のエントリポイントを設定してれば、ここで設定したebpは使われることはありません。  
+(関数の最初に、eboはespの値をコピーし、それを使用するため。将来的にカーネルタスク終了のハンドラを設定する場合は、この値が使われるかもしれません)  
+  
+次にContext構造体の初期化を行います。  
+コンテキストスイッチで説明したように、Context構造体は:`context_switch`関数により作られる構造体です。  
+Context構造体には、コンテキストスイッチで復元するためのレジスタの値が保存されます。  
+(まだ実行されていないタスクなので、eipを除いてそれ以外のレジスタの初期値の設定は不要です)    
+Context構造体は割り込みフレームの上に作ります。  
+Context構造体には、`context_switch`の呼び出し元を示すメンバeipが存在します。  
+eipは、`context_switch`のret命令が使用し、ここで指定した値のアドレスに戻ります。  
+割り込みハンドラを通じて、タスクの実行を開始するため、ここでは割り込みハンドラからの復帰処理である`all_interrupt_ret`関数のアドレスを設定します。  
+このラベルから始まるのは割り込みハンドラからの復帰処理です。  
+これまでのスタックのセットアップにより、割り込みハンドラからの復帰処理に必要な情報がスタック上に保存されており、タスクのエントリアドレスから処理を開始できるようになっています。  
+(割り込みハンドラからの復帰処理については、[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページを参照してください)  
+
+最後に、プロセスの状態を`RUNNABLE`に変更します。  
+これにより、スケジューラによって次に実行するプロセスとして選ばれるようになります。
+
+```
+void ktask_init(Process *proc, char *name, uint32_t task_entry_addr, uint32_t arg_size, ...){
+    bool iflag = load_int_flag();
+    io_cli();
+    
+    //context_switchでprocが指定された場合に、あたかもタイマ割り込み処理から復帰するかのようにメモリを設定する
+    //割り込み発生時には、IntrFrameで示すようにレジスタが退避される
+    //そのあとcontext_swicthが呼ばれ、コンテキストの切り替えが行われる
+    //すでに稼働しているプロセスでは上記のようにタスクスイッチを行うが、
+    //これから稼働させるプロセスは上記の処理によってタスクスイッチが行えるようにメモリを整える必要がある
+    //ここでは割り込みフレームや、コンテキストの初期化を行い、コンテキストスイッチにより、指定された関数から処理を開始できるようにする
+
+    strncpy(proc->name, name, PROCESS_NAME_LENGTH);
+
+    //サイズは仮
+    uint8_t *task_stack = kvmalloc(KTASK_STACK_SIZE);
+
+    //スタックポインタ計算用
+    uint32_t sp = (uint32_t)task_stack + KTASK_STACK_SIZE;
+    
+    //確保したスタック用メモリを記録しておく(終了時に解放する)
+    proc->stack = task_stack;
+
+    // 引数をタスクのスタックにコピーする
+    // 最初の引数のアドレスを取得
+    uint8_t *arg_head = (uint8_t *)(&arg_size + 1);
+    // タスクのスタックに引数をコピーする
+    // (タスク側も引数として受け取るのでスタックポインタも更新する)
+    memcpy((char *)sp - arg_size, (char *)arg_head, arg_size);
+    sp -= arg_size;
+
+    sp -= 4;
+    *(uint32_t *)sp = 0x0000; // fake return address for task
+
+    //割り込みのフレーム設定
+    // ユーザーランドからの復帰ではないので、ssとespはスタック上に積まない(その分確保する領域を縮小)
+    sp -= sizeof(IntrFrame) - 8;
+    proc->iframe = (IntrFrame *)sp;
+    //interrput frame
+    proc->iframe->gs = GDT_SEGNUM_KERNEL_DATA << 3;
+    proc->iframe->fs = GDT_SEGNUM_KERNEL_DATA << 3;
+    proc->iframe->es = GDT_SEGNUM_KERNEL_DATA << 3;
+    proc->iframe->ds = GDT_SEGNUM_KERNEL_DATA << 3;
+    //デフォルトで割り込みは有効にしておく
+    proc->iframe->eflags = 1 << 9;
+    //割り込みからの戻り先は渡された関数
+    //プロセスの開始アドレスになる
+    proc->iframe->eip = task_entry_addr;
+    proc->iframe->cs = GDT_SEGNUM_KERNEL_CODE << 3;
+    //新しいスタックの底
+    proc->iframe->ebp = (uint32_t)task_stack + KTASK_STACK_SIZE;
+    
+    //コンテキストの設定
+    //espは実質的にここで設定される
+    //context_switch内でespはproc->contextに切り替えられる
+    //その後Context内に含まれるレジスタをpopして、iret20_retへ復帰する
+    //iret20_retではproc->iframeで設定したように割り込みからの復帰が行われる
+    sp -= sizeof(Context);
+    proc->context = (Context *)sp;
+    
+    //まずは割り込みからの戻り処理に行く
+    proc->context->eip = (uint32_t)all_interrupt_ret;
+
+    proc->status = RUNNABLE;
+    
+    store_int_flag(iflag);
+}
+```
+
+#### マルチタスク機能の有効化
+ここまでの説明で解説してきた処理を実際にOSに組み込むことで、マルチタスク機能を有効化します。  
+ただプロセスを割り当てるだけでは、まだマルチタスクは起動しません。  
+マルチタスクを起動するためには、スケジューラを起動する必要があります。  
+
+```
+
+void test_task(char *str, int interval){
+    while(1){
+        serial_putstr(str);
+        for(int i = 0; i < interval; i++);
+    }
+}
+
+//OSの初期化処理の中で
+{
+    //メモリの初期化(GDT, ページング、メモリアロケータ)
+    //割り込みの初期化(IDT, PIC)
+    //タイマ割り込みの初期化(PIT)
+    //シリアル通信の初期化
+    //これらの初期化については、wikiのそれぞれのページを参照してください
+
+    //マルチタスク初期化
+    init_mtask();
+
+    //新規プロセス作成
+    Process *p;
+    p = proc_alloc();
+    ktask_init(p, "test", (uint32_t)test_task, sizeof(char *) + sizeof(int), "test task\n", 1000000);
+    
+    p = proc_alloc();
+    ktask_init(p, "test2", (uint32_t)test_task, sizeof(char *) + sizeof(int), "test task2\n", 1500000);
+
+    // スケジューラタスクに切り替えて、これ以降はスケジューラによるタスク選択に委ねる
+    start_mtask(CPU->sched.sched_proc->context);
+}
+```
+
+`start_mtask`関数は、スケジューラを起動する関数です。  
+この関数は、スケジューラのコンテキストを引数として受け取り、`context_switch`関数を呼び出して、スケジューラのコンテキストに切り替えます。  
+中身は、`context_switch`関数の後半部分だけを書いたもので、コンテキストの保存はせずに、引数で受け取ったコンテキストの復元だけを行います。  
+```
+;void start_mtask(Context *sched_context)
+global start_mtask
+start_mtask:
+    mov eax, [esp + 4]
+    mov esp, eax
+    
+    pop edi
+    pop esi
+    pop ebx
+    pop ebp
+    
+    ret
+```
+
+これ移行、タイマ割り込みが発生すると、割り込みハンドラが実行され、スケジューラが次に実行するタスクを決定し、そのタスクに切り替えることで、マルチタスクが実現されます。  
+
