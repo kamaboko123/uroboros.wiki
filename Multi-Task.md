@@ -188,7 +188,8 @@ Uroboros自体は、HariboteOSを参考にしている部分が多いですが�
 ![context_switch_overview](https://github.com/kamaboko123/uroboros/wiki/img/context_switch_overview.png)
 
   
-タスク実行中にタイマ割り込みが発生したところから、実際に次のタスクへ切り替えが行われるまでを順番に追っていきましょう。
+タスク実行中にタイマ割り込みが発生したところから、実際に次のタスクへ切り替えが行われるまでを順番に追っていきましょう。  
+(タスクの初期化・実行については、このページの後半で説明します)
 
 #### タイマ割り込みによるタスク切り替えの入口
 タスク切換えの始まりはタイマ割り込みです。  
@@ -267,8 +268,8 @@ typedef struct IntrFrame{
 } IntrFrame;
 ```
   
-この状態から`int_handler` 呼ばれます。  
-`int_handler`内では、タイマを処理を進めて、タスクスイッチに使用するタイマが作動すると、`sched_handler`が呼ばれます。  
+この状態から`int_handler()` 呼ばれます。  
+`int_handler()`内では、タイマを処理を進めて、タスクスイッチに使用するタイマが作動すると、`sched_handler()`が呼ばれます。  
 ```
 void int_handler(IntrFrame iframe){
     if(iframe.intrnum == PIC_INTR_VEC_BASE + PIC_IRQ0){
@@ -288,7 +289,7 @@ void int_handler(IntrFrame iframe){
 }
 ```
   
-`sched_handler`では、現在実行中のプロセスの状態を変更(実行状態から実行可能状態に)し、`context_switch`を呼んでスケジューラにタスクを切り替えます。  
+`sched_handler`では、現在実行中のプロセスの状態を変更(実行状態から実行可能状態に)し、`context_switch()`を呼んでスケジューラにタスクを切り替えます。  
 ```
 void sched_handler(void){
     //現在動作中のタスクの状態を変更(このあと別のタスクに切り替えるので、RUNNABLEに)
@@ -308,17 +309,21 @@ void sched_handler(void){
 タスクスイッチにおいて最も重要な関数です。  
 タスクスイッチの際には、この関数が呼ばれて、現在実行中のタスクのコンテキストを保存し、次に実行するタスクのコンテキストを復元します。  
 
-古いコンテキストの保存とは、現在実行中のタスクの状態(コンテキスト)を、Process構造体に記録することです。  
-Porcess構造体のcontextは、Context型の変数ポインタであり、これはスタックに積まれているコンテキストへのポインタです。  
-(保存するべきコンテキストはいくつかのレジスタの値であり、`context_switch`内でスタックに保存されます)  
+コンテキストの保存とは、現在実行中のタスクの状態(コンテキスト)を、Process構造体に記録することです。  
+Porcess構造体のcontextは、Context型のポインタであり、これはスタックに積まれているコンテキストを指します。  
+Context型の構造体には、いくつかのレジスタの値が存在していますが、実際のコンテキストはこれだけではありません。  
+コンテキストとは、このContext構造体を頂点としたスタック上のデータ全体を指します。(このContext構造体の下にあるデータも含む)  
+重要なのは、Context構造体に含まれるレジスタも重要ですが、最も大切なのは切り替え前のスタックの頂点のアドレスを保存するという点です。  
+Context構造体の中身はスタック上の頂点からのいくつかのデータを管理しているだけに過ぎませんが、このContext構造体のポインタを通じて記憶しておくアドレスがスタックの頂点であることが重要です。  
   
 次に実行するコンテキストの復元とは、切り替え先のタスク(Process構造体)のcontextから、レジスタに値を書き戻すことです。  
+スタックのトップを示すレジスタ(esp)に、切り替え先タスクのスタックのトップアドレスを代入することで、次に実行するタスクのコンテキストが復元されます。  
   
 第一引数では、古い(現在実行中のタスク)コンテキストのポインタポインタを受け取ります。  
 ここには、現在実行中のタスクの`Process`構造体に含まれるContextへのポインタのポインタを渡します。  
 なぜ、ポインタポインタなのかというと、`Process`構造体に含まれるContextへのポインタを変更する必要があるからです。  
-単純にポインタを渡してしまうと、そこに入っているのはあくまでもContextのポインタ(メモリアドレス)です。  
-このポインタが指している先を変更するためには、そのメンバの中身ではなく、このメンバのポインタ(メンバ変数の型がContext *なので、その変数へのポインタはContext **)が必要になります。  
+単純にContext型のポインタを渡してしまうと、そこに入っているのはあくまでもContextのポインタ(メモリアドレス)です。  
+Process構造体のメンバであるこのポインタが指している先を変更するためには、このメンバのポインタ(メンバ変数の型がContext *なので、その変数へのポインタはContext **)が必要になります。  
 
 第二引数には、切り替え先のProcess構造体に含まれるContextへのポインタはを渡します。  
 こちらは、参照先を変更する必要はないので、単純にContextへのメモリアドレス(ポインタ)を渡せばOKです。  
@@ -357,12 +362,12 @@ context_switch:
 [![contex_switch1](https://github.com/kamaboko123/uroboros/wiki/img/context_switch1.png)](https://github.com/kamaboko123/uroboros/wiki/img/context_switch1.png)
   
 まず引数の値を取得してレジスタに保存します。  
-ここでは、eaxとedxを使用していますが、これは意図的です。  
+ここでは、eaxとedxを使用していますが、これらのレジスタを使うのも意味があります。  
 Uroborosが使用している呼び出し規約cdeclでは、eaxとecxとedxは呼び出し先の関数で破壊しても良いことになっています。  
 (破壊されると困る場合は、呼び出し元でスタック上に保存されており、戻った先で復帰される)  
 なので、ここではこの関数内で自由に利用できるeaxとedxを使用しています。  
-eaxには、第一引数=切り替え前コンテキストを保持しているProcess構造体のメンバへのポインタが入ります。(&Process->context)  
-edxには、第二引数=切り替え先コンテキストを保持しているProcess構造体のメンバの値が入ります。(Process->context)
+eaxには、第一引数=切り替え前のタスクのコンテキストを保持しているProcess構造体のメンバへのポインタが入ります。(&Process->context)  
+edxには、第二引数=切り替え先のタスクコンテキストを保持しているProcess構造体のメンバの値が入ります。(Process->context)
 [![contex_switch2](https://github.com/kamaboko123/uroboros/wiki/img/context_switch2.png)](https://github.com/kamaboko123/uroboros/wiki/img/context_switch2.png)
   
   
@@ -370,13 +375,13 @@ edxには、第二引数=切り替え先コンテキストを保持しているP
 ここで保存されるレジスタは、呼び出し規約において、呼び出し先の関数で破壊が許されていないレジスタ郡です。(破壊した場合は戻してから元の関数に戻る必要がある)  
 これらのレジスタは、コンテキストスイッチのあとに破壊されてしまうと、呼び出し元に戻ったときに問題が発生するため、保存しておく必要があります。  
 これらのレジスタの保存よりスタック上に作られるデータがContext構造体になり、`context_swicth`により切り替えが行われるコンテキストとはまさにこれです。(広義にはContext構造体の下にあるスタック全体を含む)  
-ここで保存したレジスタは、再びcontext_switchにより、このタスクのコンテキストが復元される際にレジスタに書き戻されます。  
+ここで保存したレジスタは、再び`context_switch()`により、このタスクのコンテキストが復元される際にレジスタに書き戻されます。  
   
 保存していない、eax, ecx, edxは破壊された状態で呼び出し元(`int_handler`)に戻ったとしても問題ありません。  
-必要であれば、context_switchが呼ばれる前にスタック上に保存されているからです。  
+必要であれば、`context_switch()`が呼ばれる前にスタック上に保存されているからです。  
   
 次に、切り替え元タスクのコンテキストの場所を、切り替え元タスクのProcess構造体に保存します。(2)  
-保存先は、Process構造体のcontextメンバへのポインタであり、引数により渡されて、eaxにコピーした値です。  
+保存先は、Process構造体のcontextメンバへのポインタであり、引数により渡された値です。先ほどeaxにコピーしてきました。  
 間接参照で、eaxが指すアドレスにスタックのトップアドレスを書き込むことで、スタックのトップアドレスを保存します。(これでコンテキストの場所がProcess構造体に記録されたことになります)  
 [![contex_switch3](https://github.com/kamaboko123/uroboros/wiki/img/context_switch3.png)](https://github.com/kamaboko123/uroboros/wiki/img/context_switch3.png)
   
@@ -395,12 +400,18 @@ edxには、切り替え先タスクのコンテキストを保持しているPr
 [![contex_switch4](https://github.com/kamaboko123/uroboros/wiki/img/context_switch4.png)](https://github.com/kamaboko123/uroboros/wiki/img/context_switch4.png)
   
   
-ret前の状態は以下のようになります。
+残るはret命令だけです。ret前の状態は以下のようになります。
 [![contex_switch5](https://github.com/kamaboko123/uroboros/wiki/img/context_switch5.png)](https://github.com/kamaboko123/uroboros/wiki/img/context_switch5.png)
 
-ここからretを実行することで、*切り替え先のタスクのスタックで*`sched_handler`に戻ります。  
-そこから、`sched_handler` -> `int_handler` -> `int20_handler`(`all_interrupt_ret`) -> `iret` と呼び出し元に戻っていくと、割り込みハンドラから切り替え先のタスクに戻ります。  
-この呼び出し元に戻る過程でスタック上に保存されている、レジスタの値などが復元されていき、割り込みハンドラのiretを呼ぶと、切り替え先のタスクの途中から実行が再開されます。  
+ここからretを実行するとどうなるでしょうか？  
+まず、スタックポインタ(esp)は、すでに切り替え先のスタックに切り替わっています。  
+この状態でretを実行すると、**切り替え先のタスクのスタックで**4byteがpopされます。  
+この4byteは関数のリターンアドレスとして利用されるため、このアドレスにジャンプします。  
+では、このアドレスはどこを指しているのかというと、`context_switch`を呼び出した`sched_handler`内のアドレスです。  
+同様に、`sched_handler` -> `int_handler` -> `int20_handler`(`all_interrupt_ret`) -> `iret` と呼び出し元に戻っていくと、割り込みハンドラから切り替え先のタスクに戻ります。  
+この呼び出し元に戻る過程でスタック上に保存されている、レジスタの値などが復元されていきます。  
+前述の通り、スタックは次に実行されるタスクをのものに切り替わっているので、このスタック上に保存されている値が復元されることで、次に実行するタスクのコンテキストが復元されます。  
+そして最後に、割り込みハンドラ内でiret命令が実行されると、切り替え先のタスクの途中から実行が再開されます。  
 割り込みハンドラの復帰については、[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページを参照してください。  
   
 今回は例としてスケジューラへのコンテキストスイッチを説明しました。  

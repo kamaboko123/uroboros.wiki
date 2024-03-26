@@ -85,25 +85,25 @@ gcc -m32 -c bin/hankaku.s -o bin/hankaku.o
 ##### Cコードのビルド
 各コードを32bit向けにビルドしてオブジェクトファイルを生成します。  
 OSがないので当然nostdlibです。  
-ここではこのドキュメント記述時点でのファイルを列挙しています。ファイルが増えたらその分追加します。
+ここではこのドキュメント記述時点でのファイルを列挙しています。  
 
 ```
-gcc -c -nostdlib -fno-builtin -fno-stack-protector -fno-common -fno-pic -m32 -O0 -Wall -std=c11 -I include -o bin/graphic.o kernel/graphic.c
-gcc -c -nostdlib -fno-builtin -fno-stack-protector -fno-common -fno-pic -m32 -O0 -Wall -std=c11 -I include -o bin/stdlibc.o kernel/stdlibc.c
-gcc -c -nostdlib -fno-builtin -fno-stack-protector -fno-common -fno-pic -m32 -O0 -Wall -std=c11 -I include -o bin/mem.o kernel/mem.c
-gcc -c -nostdlib -fno-builtin -fno-stack-protector -fno-common -fno-pic -m32 -O0 -Wall -std=c11 -I include -o bin/main.o kernel/main.c
+gcc -c -nostdlib -fno-builtin -fno-stack-protector -fno-common -fno-pic -m32 -O0 -Wall -std=c11 -I include -o bin/c/graphic.o kernel/graphic.c
+gcc -c -nostdlib -fno-builtin -fno-stack-protector -fno-common -fno-pic -m32 -O0 -Wall -std=c11 -I include -o bin/c/stdlibc.o kernel/stdlibc.c
+gcc -c -nostdlib -fno-builtin -fno-stack-protector -fno-common -fno-pic -m32 -O0 -Wall -std=c11 -I include -o bin/c/mem.o kernel/mem.c
+gcc -c -nostdlib -fno-builtin -fno-stack-protector -fno-common -fno-pic -m32 -O0 -Wall -std=c11 -I include -o bin/c/main.o kernel/main.c
 ```
 
 ##### アセンブラコードのビルド
 Cコードと同様にアセンブルしてオブジェクトファイルを生成します。
 ```
-nasm -f elf -o bin/asmlib.o kernel/asm/asmlib.s
+nasm -f elf -o bin/asm/asmlib.o kernel/asm/asmlib.s
 ```
 
 #### リンク
 Cとアセンブラコードから生成されたオブジェクトファイルをリンカに渡してリンクします。  
 ```
-ld -m elf_i386 -e Main -Tscripts/kernel.lds -Map bin/kernel.map -o bin/kernel.bin bin/graphic.o bin/stdlibc.o bin/mem.o bin/main.o bin/asmlib.o font/bin/hankaku.o
+ld -m elf_i386 -e Main -Tscripts/kernel.lds -Map bin/kernel.map -o bin/kernel.bin bin/c/graphic.o bin/c/stdlibc.o bin/c/mem.o bin/c/main.o bin/asm/asmlib.o font/bin/hankaku.o
 ```
 
 使用しているリンカスクリプトは以下のとおりです。
@@ -205,7 +205,7 @@ FATにおいて特定のファイルの配置場所(セクタ)を特定するに
 しかし、現在のuroborosはOSの1ファイルのみであるため、素直に格納されていれば、FATのデータ領域の先頭にOSが格納されるはずです。  
 uroborosのIPLでは、FATを読み解かず、アドレス決め打ちでこのアドレスにOS(OSL+OS本体)があるだろうという実装でブート処理を行っています。
 ```
-    ;コピー先は0x7e00(0x7c00 - 0x7dffはブートセクタがロードされている)から
+    ;0x7e00(0x7c00 - 0x7dffはブートセクタがロードされている)を基準にして
     ;boot.binが置かれる位置は0x4200(FAT12の最初のデータ格納位置)である
     ;0x7e00 + 0x4200 = 0xc000
     jmp 0xc000
