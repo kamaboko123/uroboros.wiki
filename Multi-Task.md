@@ -280,8 +280,8 @@ void int_handler(IntrFrame iframe){
         pic_eoi(PIC_IRQ0);
         
         //タスクスイッチ用のタイマが発火したらスケジューラを呼び出してタスクを切り変える
-        if(!q8_empty(SYSQ->task_timer)){
-            q8_de(SYSQ->task_timer);
+        if(!q8_empty(sys->task_timer)){
+            q8_de(sys->task_timer);
             sched_handler();
         }
     }

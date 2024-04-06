@@ -212,7 +212,7 @@ void int_handler_serial(){
     uint8_t data = read_serial();
 
     // シリアル用のキューにデータを入れる
-    q8_in(SYSQ->com1_in, data);
+    q8_in(sys->com1_in, data);
 
     // PICに割り込み完了を通知
     io_out8(IO_PORT_PIC1_OCW2, PIC_OCW2_CMD_EOI);

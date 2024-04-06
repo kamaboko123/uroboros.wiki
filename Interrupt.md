@@ -66,7 +66,7 @@ CPUはPICによる割り込み要求があると、ハードウェア割り込�
 
 #### 8259のカスケード接続
 x86では8259はCASピンを通してカスケード接続されています。  
-slaveからの割り込み要求はmasterのIR2に接続され、masterを通じてCPUに割り込み要求が発行されます。  
+また、slaveからの割り込み要求(INTピン)はmasterのIR2に接続され、masterを通じてCPUに割り込み要求が発行されます。  
 8259 1つだと8個しか割り込みを扱えませんが、カスケード接続することにより15個の割り込みを扱うことができます。  
 なお、8259は最大8個のチップをカスケードし最大64個の割り込みを扱うことができるようです。  
 ```
@@ -856,8 +856,8 @@ void int_handler(IntrFrame iframe){
         pic_eoi(PIC_IRQ0);
 
         //タスクスイッチ用のタイマが発火したらスケジューラを呼び出してタスクを切り変える
-        if(!q8_empty(SYSQ->task_timer)){
-            q8_de(SYSQ->task_timer);
+        if(!q8_empty(sys->task_timer)){
+            q8_de(sys->task_timer);
             sched_handler();
         }
     }
