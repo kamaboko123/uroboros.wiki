@@ -180,7 +180,7 @@ void int_handler(IntrFrame iframe){
 
         //タスクスイッチ用のタイマが作動したらスケジューラを呼び出してタスクを切り変える
         if(!q8_empty(SYSQ->task_timer)){
-            q8_de(SYSQ->task_timer);
+            q8_de(sys->task_timer);
             sched_handler();
         }
     }
@@ -254,19 +254,23 @@ TIMERCTL構造体は、タイマ全体を管理するための構造体で、OS�
 
 #### 初期化
 ```
+extern SYSTEM *sys;
+
 void init_timer(){
-    timerctl =(TIMERCTL *) kvmalloc(sizeof(TIMERCTL));
+    sys->timerctl =(TIMERCTL *) kvmalloc(sizeof(TIMERCTL));
 
     // dummy
-    timerctl->t = (TIMER *)kvmalloc(sizeof(TIMER));
-    timerctl->t->next = NULL;
-    timerctl->t->prev = NULL;
-    timerctl->t->q = NULL;
-    timerctl->t->interval = 0;
-    timerctl->t->count = 0;
-    timerctl->t->mode = 0;
+    sys->timerctl->t = (TIMER *)kvmalloc(sizeof(TIMER));
+    sys->timerctl->t->next = NULL;
+    sys->timerctl->t->prev = NULL;
+    sys->timerctl->t->q = NULL;
+    sys->timerctl->t->interval = 0;
+    sys->timerctl->t->count = 0;
+    sys->timerctl->t->mode = 0;
 }
 ```
+sysはシステム全体の情報を保持する構造体です。[Common Functions and Variables](https://github.com/kamaboko123/uroboros/wiki/Common-Functions-and-Variables)のページを参照してください。 
+  
 まずは、TIMERCTL用の領域を確保します。  
 続いてリストの先頭のTIMER用の領域を確保し、初期化していきます。  
 先頭のタイマはダミーであり、これ自体はタイマとして動作しません。  
@@ -292,7 +296,7 @@ TIMER *alloc_timer(Queue8 *q, uint32_t interval, uint8_t mode){
     //自動的にタイマを作動させたくない場合は、この関数を呼ぶ前にqueueになにかデータを入れておく
     bool iflag = load_int_flag();
     io_cli();
-    TIMER *t = timerctl->t;
+    TIMER *t = sys->timerctl->t;
 
     while(t->next != NULL) t = t->next;
     TIMER *new_timer = (TIMER *)kvmalloc(sizeof(TIMER));
@@ -340,7 +344,7 @@ TIMER_MODE_ONESHIT: FIFOにデータが残っている場合は、カウンタ�
 また、intervalが0の場合は、そのタイマは無効とみなしてカウンタを更新しません。  
 ```
 void tick_timer(){
-    for(TIMER *t = timerctl->t; t != NULL; t = t->next){
+    for(TIMER *t = sys->timerctl->t; t != NULL; t = t->next){
         if(t->interval == 0) continue;
 
         if((t->mode == TIMER_MODE_ONESHOT) && !q8_empty(t->q)){
@@ -362,11 +366,12 @@ void tick_timer(){
 タイマの利用側ではFIFOを確認することで、タイマが作動したかどうかを確認することができます。  
 以下はタイマが作動するまでFIFOの状態を監視し、待機する例です。  
 ```
+//qはタイマのFIFO
 for(;;){
-    if(!q8_empty(SYSQ->app1)){
+    if(!q8_empty(q)){
         //タイマが作動したときの処理
         //次に備えて空にしておく
-        q8_de(SYSQ->app1);
+        q8_de(q);
         break;
     }
 }
@@ -393,22 +398,11 @@ set_idt((IDT *)IDT_ADDR, 0x20, int20_handler);
 init_timer();
 
 //タスクスイッチタイマ用のFIFOを確保する
-SYSQ->task_timer = q8_make(256, 0);
+system->task_timer = q8_make(256, 0);
 //タスクスイッチタイマ用のタイマの割り当て(interval=1, タイマ割り込みのたびに毎回作動する)
-alloc_timer(SYSQ->task_timer, 1, TIMER_MODE_ONESHOT);
+alloc_timer(system->task_timer, 1, TIMER_MODE_ONESHOT);
 ```
 
-SYSQはカーネル内で共通的に使われるFIFOがまとめられている以下のような構造体です。  
-グローバル変数でカーネルのコードのあちこちで利用されます。  
-```
-typedef struct SystemQueue{
-    //コンソール(Serial port)
-    Queue8 *com1_in;
-    Queue8 *com1_out;
-    //タスクスイッチ用タイマ
-    Queue8 *task_timer;
-} SystemQueue;
-```
 
 ##### 割り込みハンドラ
 割り込み時の動作や、スタック、ハンドラの詳細などは[Interrupt](https://github.com/kamaboko123/uroboros/wiki/Interrupt)のページを参照してください。  
@@ -453,8 +447,8 @@ void int_handler(IntrFrame iframe){
         pic_eoi(PIC_IRQ0);
         
         //タスクスイッチ用のタイマが発火したらスケジューラを呼び出してタスクを切り変える
-        if(!q8_empty(SYSQ->task_timer)){
-            q8_de(SYSQ->task_timer);
+        if(!q8_empty(sys->task_timer)){
+            q8_de(sys->task_timer);
             sched_handler();
         }
     }
